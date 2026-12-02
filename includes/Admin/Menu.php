@@ -139,11 +139,20 @@ final class Menu {
 
 		self::$focus_keywords_page_hook = add_submenu_page(
 			self::PAGE_SLUG,
-			__( 'Keyword Bank', '4wp-seo-helper' ),
-			__( 'Keyword Bank', '4wp-seo-helper' ),
+			__( 'Focus keywords', '4wp-seo-helper' ),
+			__( 'Focus keywords', '4wp-seo-helper' ),
 			'manage_options',
 			self::FOCUS_KEYWORDS_PAGE_SLUG,
 			[ FocusKeywordsPage::class, 'render' ]
+		);
+
+		self::$positions_page_hook = add_submenu_page(
+			self::PAGE_SLUG,
+			__( 'Rank Tracker', '4wp-seo-helper' ),
+			__( 'Rank Tracker', '4wp-seo-helper' ),
+			'manage_options',
+			self::POSITIONS_PAGE_SLUG,
+			[ PositionsPage::class, 'render' ]
 		);
 
 		if ( Release::is_module_public( Release::MODULE_GSC ) ) {
@@ -183,15 +192,6 @@ final class Menu {
 			'manage_options',
 			self::TRENDS_PAGE_SLUG,
 			[ TrendsPage::class, 'render' ]
-		);
-
-		self::$positions_page_hook = add_submenu_page(
-			self::PAGE_SLUG,
-			__( 'Positions', '4wp-seo-helper' ),
-			__( 'Positions', '4wp-seo-helper' ),
-			'manage_options',
-			self::POSITIONS_PAGE_SLUG,
-			[ PositionsPage::class, 'render' ]
 		);
 
 		add_submenu_page(
@@ -530,6 +530,13 @@ final class Menu {
 				FORWP_SEO_HELPER_URL . 'assets/css/admin-focus-keywords.css',
 				[ 'forwp-seo-admin-settings' ],
 				(string) filemtime( FORWP_SEO_HELPER_PATH . 'assets/css/admin-focus-keywords.css' )
+			);
+			wp_enqueue_script(
+				'forwp-seo-admin-tabs',
+				FORWP_SEO_HELPER_URL . 'assets/js/admin-tabs.js',
+				[],
+				(string) filemtime( FORWP_SEO_HELPER_PATH . 'assets/js/admin-tabs.js' ),
+				true
 			);
 			return;
 		}

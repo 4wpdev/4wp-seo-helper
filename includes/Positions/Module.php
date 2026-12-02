@@ -30,5 +30,8 @@ final class Module {
 		} else {
 			Schema::maybe_upgrade();
 		}
+		add_action( 'wp_ajax_' . \Forwp\SeoHelper\Admin\PositionsPage::AJAX_CHECK, [ \Forwp\SeoHelper\Admin\PositionsPage::class, 'ajax_check' ] );
+		add_action( 'wp_ajax_' . \Forwp\SeoHelper\Admin\PositionsPage::AJAX_SERP, [ \Forwp\SeoHelper\Admin\PositionsPage::class, 'ajax_serp' ] );
+		add_action( 'wp_ajax_' . \Forwp\SeoHelper\Admin\PositionsPage::AJAX_IDEA, [ \Forwp\SeoHelper\Admin\PositionsPage::class, 'ajax_idea' ] );
 	}
 }

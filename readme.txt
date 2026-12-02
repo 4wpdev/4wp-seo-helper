@@ -4,7 +4,7 @@ Tags: seo, inventory, yoast, search console, google
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.6.2
+Stable tag: 2.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,6 +279,12 @@ When an administrator configures a connector under **Settings → Connectors** a
 5. GSC data sync, inventory Search Console metrics, and indexing actions
 
 == Changelog ==
+
+= 2.8.0 =
+* **Positions:** reworked Positions page; queries are unique per query + country + language (gl, hl).
+* **Ideas:** seen count and hide option for related phrases.
+* **Focus keywords** and **Inventory:** admin screen updates.
+* DB schema of Positions 1.5.0 (updates on load).
 
 = 2.6.2 =
 * **Fix (Yoast SEO):** SEO meta written by abilities and bulk updates now show on the page in staging / development environments too. Yoast saves indexables only in production mode, so the stale indexable kept the old (often empty) title / description; the rebuild now allows saving that one post's indexable.

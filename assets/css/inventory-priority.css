@@ -2,6 +2,17 @@
  * SEO Inventory priority — group headers (inventory) + queue board (queue tab).
  */
 
+/* Wide table scrolls inside its own box; toolbar and lanes stay in place. */
+.forwp-seo-inventory .forwp-seo-inventory__scroll {
+	-webkit-overflow-scrolling: touch;
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.forwp-seo-inventory .forwp-seo-inventory__scroll > table.widefat {
+	margin: 0;
+}
+
 .forwp-seo-inventory table.widefat.fixed {
 	table-layout: auto;
 	width: 100%;

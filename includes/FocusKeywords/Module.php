@@ -30,5 +30,6 @@ final class Module {
 		} else {
 			Schema::maybe_upgrade();
 		}
+		add_action( 'wp_ajax_' . \Forwp\SeoHelper\Admin\FocusKeywordsPage::AJAX_TRACK, [ \Forwp\SeoHelper\Admin\FocusKeywordsPage::class, 'ajax_track' ] );
 	}
 }

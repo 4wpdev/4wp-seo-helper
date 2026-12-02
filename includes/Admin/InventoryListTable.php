@@ -59,6 +59,22 @@ final class InventoryListTable extends \WP_List_Table {
 	}
 
 	/**
+	 * Wrap the table (not the pagination bars) in a horizontal scroll box,
+	 * so a wide table scrolls on its own and the page around it stays put.
+	 *
+	 * @param string $which top|bottom.
+	 */
+	protected function display_tablenav( $which ) {
+		if ( 'bottom' === $which ) {
+			echo '</div>';
+		}
+		parent::display_tablenav( $which );
+		if ( 'top' === $which ) {
+			echo '<div class="forwp-seo-inventory__scroll">';
+		}
+	}
+
+	/**
 	 * @param array<string, mixed> $filters
 	 */
 	public function set_filters( array $filters ): void {

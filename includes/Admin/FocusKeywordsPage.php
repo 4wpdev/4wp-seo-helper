@@ -1,6 +1,6 @@
 <?php
 /**
- * Keyword Bank admin: focus scan + manual / CSV phrases.
+ * Focus keywords admin: focus scan + manual / CSV phrases.
  */
 
 namespace Forwp\SeoHelper\Admin;
@@ -10,6 +10,10 @@ use Forwp\SeoHelper\FocusKeywords\Repository;
 use Forwp\SeoHelper\FocusKeywords\Scanner;
 use Forwp\SeoHelper\FocusKeywords\Schema;
 use Forwp\SeoHelper\FocusKeywords\Topics;
+use Forwp\SeoHelper\Positions\Repository as PositionsRepository;
+use Forwp\SeoHelper\Positions\Schema as PositionsSchema;
+use Forwp\SeoHelper\Positions\SerperLocales;
+use Forwp\SeoHelper\Positions\Settings as PositionsSettings;
 use Forwp\SeoHelper\Positions\Target;
 use Forwp\SeoHelper\SeoMeta\FocusKeyphrases;
 
@@ -22,6 +26,7 @@ final class FocusKeywordsPage {
 	public const PER_PAGE_OPTION   = 'forwp_seo_keyword_bank_per_page';
 	public const PER_PAGE_DEFAULT  = 50;
 	public const PER_PAGE_CHOICES  = [ 20, 50, 100, 200 ];
+	public const AJAX_TRACK        = 'forwp_fk_rank_tracker_add';
 
 	public static function handle_load(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -273,6 +278,7 @@ final class FocusKeywordsPage {
 		$topics       = Repository::list_topics();
 		$topic_counts = Repository::topic_counts();
 		$last         = Repository::last_scan();
+		$tracked      = self::tracked_map();
 		$notice       = get_transient( 'forwp_fk_notice_' . get_current_user_id() );
 		$heading_svg  = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="none" focusable="false" aria-hidden="true"><path d="M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z" stroke="currentColor" stroke-width="1.75"/><path d="M20 20 16.5 16.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>';
 		$base_args    = [
@@ -291,7 +297,7 @@ final class FocusKeywordsPage {
 				<span class="forwp-seo-admin-heading__icon" aria-hidden="true">
 					<?php echo wp_kses( $heading_svg, Page::svg_allowed_html() ); ?>
 				</span>
-				<span class="forwp-seo-admin-heading__text"><?php esc_html_e( 'Keyword Bank', '4wp-seo-helper' ); ?></span>
+				<span class="forwp-seo-admin-heading__text"><?php esc_html_e( 'Focus keywords', '4wp-seo-helper' ); ?></span>
 			</h1>
 			<p class="forwp-seo-admin-lead">
 				<?php esc_html_e( 'Phrase bank. Create topics in the catalog, then assign them from the dropdowns.', '4wp-seo-helper' ); ?>
@@ -309,6 +315,8 @@ final class FocusKeywordsPage {
 			?>
 
 			<div class="forwp-seo-admin-app forwp-seo-focus-keywords-app">
+				<details class="forwp-seo-fk-manage"<?php echo ( 0 === $total && '' === $search && '' === $topic ) ? ' open' : ''; ?>>
+					<summary class="forwp-seo-fk-manage__summary"><?php esc_html_e( 'Add phrases · Import CSV · Topics', '4wp-seo-helper' ); ?></summary>
 				<div class="forwp-seo-fk-panels">
 					<div class="forwp-seo-fk-panel">
 						<h2><?php esc_html_e( 'Topics', '4wp-seo-helper' ); ?></h2>
@@ -418,6 +426,7 @@ final class FocusKeywordsPage {
 						</form>
 					</div>
 				</div>
+				</details>
 
 				<div class="forwp-seo-fk-toolbar">
 					<form method="post">
@@ -551,12 +560,22 @@ final class FocusKeywordsPage {
 								</td>
 								<td class="column-keyword">
 									<strong><?php echo esc_html( (string) $row['label'] ); ?></strong>
-									<?php if ( ! empty( $row['tracked'] ) ) : ?>
-										<span class="forwp-seo-fk-badge"><?php esc_html_e( 'Positions', '4wp-seo-helper' ); ?></span>
-									<?php endif; ?>
 									<?php if ( (int) $row['use'] < 1 ) : ?>
 										<span class="forwp-seo-fk-badge forwp-seo-fk-badge--bank"><?php esc_html_e( 'Bank only', '4wp-seo-helper' ); ?></span>
 									<?php endif; ?>
+									<div class="forwp-seo-fk-rt" data-fk-rt>
+										<?php
+										foreach ( $tracked[ (string) $row['key'] ] ?? [] as $entry ) {
+											self::render_tracked_chip( $entry );
+										}
+										?>
+										<button
+											type="button"
+											class="button-link forwp-seo-fk-rt__add"
+											data-fk-rt-add
+											data-phrase="<?php echo esc_attr( (string) $row['label'] ); ?>"
+										><?php esc_html_e( '+ Add to Rank Tracker', '4wp-seo-helper' ); ?></button>
+									</div>
 								</td>
 								<td class="column-where">
 									<?php self::render_where( (array) ( $row['uses'] ?? [] ), (array) ( $row['dates'] ?? [] ) ); ?>
@@ -603,6 +622,7 @@ final class FocusKeywordsPage {
 					<?php endif; ?>
 				</form>
 			</div>
+			<?php self::render_track_popover(); ?>
 		</div>
 		<script>
 		(function () {
@@ -666,7 +686,179 @@ final class FocusKeywordsPage {
 			sync();
 		})();
 		</script>
+		<script>
+		(function () {
+			var pop = document.getElementById('forwp-fk-rt-pop');
+			if (!pop) return;
+			document.body.appendChild(pop); // Page coordinates, no positioned ancestor.
+			var phraseEl = pop.querySelector('[data-fk-rt-phrase]');
+			var msg = pop.querySelector('[data-fk-rt-msg]');
+			var submit = pop.querySelector('[data-fk-rt-submit]');
+			var current = null;
+			var close = function () {
+				pop.hidden = true;
+				current = null;
+			};
+			var place = function (btn) {
+				var r = btn.getBoundingClientRect();
+				var top = r.bottom + window.scrollY + 6;
+				var left = Math.max(8, Math.min(r.left + window.scrollX, document.documentElement.clientWidth - pop.offsetWidth - 8));
+				pop.style.top = top + 'px';
+				pop.style.left = left + 'px';
+			};
+			document.addEventListener('click', function (e) {
+				var btn = e.target.closest && e.target.closest('[data-fk-rt-add]');
+				if (btn) {
+					e.preventDefault();
+					if (current === btn && !pop.hidden) { close(); return; }
+					current = btn;
+					phraseEl.textContent = btn.getAttribute('data-phrase') || '';
+					msg.textContent = '';
+					msg.className = 'forwp-seo-fk-rt-pop__msg';
+					pop.hidden = false;
+					place(btn);
+					return;
+				}
+				if (!pop.hidden && !pop.contains(e.target)) close();
+			});
+			document.addEventListener('keydown', function (e) {
+				if ('Escape' === e.key && !pop.hidden) close();
+			});
+			pop.querySelector('[data-fk-rt-cancel]').addEventListener('click', close);
+			pop.addEventListener('submit', function (e) {
+				e.preventDefault();
+				if (!current) return;
+				var btn = current;
+				var body = new FormData(pop);
+				body.append('phrase', btn.getAttribute('data-phrase') || '');
+				submit.disabled = true;
+				fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
+					.then(function (r) { return r.json(); })
+					.then(function (res) {
+						submit.disabled = false;
+						if (!res || !res.success) {
+							msg.textContent = (res && res.data && res.data.message) || 'Request failed.';
+							msg.className = 'forwp-seo-fk-rt-pop__msg is-error';
+							return;
+						}
+						btn.insertAdjacentHTML('beforebegin', res.data.chip);
+						close();
+					})
+					.catch(function () {
+						submit.disabled = false;
+						msg.textContent = 'Request failed.';
+						msg.className = 'forwp-seo-fk-rt-pop__msg is-error';
+					});
+			});
+		})();
+		</script>
 		<?php
+	}
+
+	/**
+	 * Rank Tracker queries grouped by normalized phrase.
+	 *
+	 * @return array<string, list<array<string, mixed>>>
+	 */
+	private static function tracked_map(): array {
+		if ( ! PositionsSchema::tables_exist() ) {
+			return [];
+		}
+		$out = [];
+		foreach ( PositionsRepository::list_tracked() as $row ) {
+			$key = FocusKeyphrases::normalize_key( $row['query_text'] );
+			if ( '' !== $key ) {
+				$out[ $key ][] = $row;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * One Rank Tracker entry: country · language and the last site position.
+	 *
+	 * @param array<string, mixed> $entry Row from PositionsRepository::list_tracked().
+	 */
+	private static function render_tracked_chip( array $entry ): void {
+		$gl  = SerperLocales::normalize_gl( (string) $entry['gl'] );
+		$hl  = SerperLocales::normalize_hl( (string) $entry['hl'] );
+		$pos = $entry['site_position'] ?? null;
+		if ( '' === (string) ( $entry['checked_at'] ?? '' ) ) {
+			$rank = __( 'not checked', '4wp-seo-helper' );
+		} elseif ( is_int( $pos ) && $pos > 0 ) {
+			$rank = '#' . $pos;
+		} else {
+			$rank = '—';
+		}
+		$title = sprintf(
+			/* translators: 1: country, 2: language */
+			__( 'Rank Tracker: %1$s, %2$s', '4wp-seo-helper' ),
+			SerperLocales::country_label( $gl ),
+			SerperLocales::language_label( $hl )
+		);
+		printf(
+			'<a class="forwp-seo-fk-badge forwp-seo-fk-rt__chip" href="%1$s" title="%2$s">%3$s · %4$s <span class="forwp-seo-fk-rt__rank">%5$s</span></a>',
+			esc_url( admin_url( 'admin.php?page=' . Menu::POSITIONS_PAGE_SLUG ) ),
+			esc_attr( $title ),
+			esc_html( strtoupper( $gl ) ),
+			esc_html( $hl ),
+			esc_html( $rank )
+		);
+	}
+
+	/**
+	 * Single popover (outside the bulk form) for "Add to Rank Tracker": country + language, defaults from Rank Tracker settings.
+	 */
+	private static function render_track_popover(): void {
+		?>
+		<form id="forwp-fk-rt-pop" class="forwp-seo-fk-rt-pop" hidden>
+			<input type="hidden" name="action" value="<?php echo esc_attr( self::AJAX_TRACK ); ?>" />
+			<?php wp_nonce_field( self::AJAX_TRACK, 'nonce', false ); ?>
+			<p class="forwp-seo-fk-rt-pop__title">
+				<?php esc_html_e( 'Add to Rank Tracker:', '4wp-seo-helper' ); ?>
+				<strong data-fk-rt-phrase></strong>
+			</p>
+			<div class="forwp-seo-fk-rt-pop__fields">
+				<?php LocaleCombo::render_country( 'forwp_fk_rt_gl', PositionsSettings::get_gl() ); ?>
+				<?php LocaleCombo::render_language( 'forwp_fk_rt_hl', PositionsSettings::get_hl() ); ?>
+			</div>
+			<p class="forwp-seo-fk-rt-pop__msg" data-fk-rt-msg aria-live="polite"></p>
+			<p class="forwp-seo-fk-rt-pop__actions">
+				<button type="submit" class="button button-primary" data-fk-rt-submit><?php esc_html_e( 'Add', '4wp-seo-helper' ); ?></button>
+				<button type="button" class="button" data-fk-rt-cancel><?php esc_html_e( 'Cancel', '4wp-seo-helper' ); ?></button>
+			</p>
+		</form>
+		<?php
+	}
+
+	/**
+	 * AJAX: add a focus keyword to Rank Tracker for one country + language. Returns the chip HTML.
+	 */
+	public static function ajax_track(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! check_ajax_referer( self::AJAX_TRACK, 'nonce', false ) ) {
+			wp_send_json_error( [ 'message' => __( 'Not allowed.', '4wp-seo-helper' ) ], 403 );
+		}
+		PositionsSchema::maybe_upgrade();
+
+		$phrase = isset( $_POST['phrase'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['phrase'] ) ) : '';
+		$gl     = isset( $_POST['forwp_fk_rt_gl'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['forwp_fk_rt_gl'] ) ) : PositionsSettings::get_gl();
+		$hl     = isset( $_POST['forwp_fk_rt_hl'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['forwp_fk_rt_hl'] ) ) : PositionsSettings::get_hl();
+
+		$id = PositionsRepository::add_query( $phrase, $gl, $hl );
+		if ( is_wp_error( $id ) ) {
+			wp_send_json_error( [ 'message' => $id->get_error_message() ] );
+		}
+
+		ob_start();
+		self::render_tracked_chip(
+			[
+				'gl'            => $gl,
+				'hl'            => $hl,
+				'site_position' => null,
+				'checked_at'    => '',
+			]
+		);
+		wp_send_json_success( [ 'chip' => (string) ob_get_clean() ] );
 	}
 
 	/**

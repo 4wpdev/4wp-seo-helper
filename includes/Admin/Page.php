@@ -493,7 +493,7 @@ final class Page {
 			<div class="forwp-seo-intro-card" id="forwp-seo-positions-intro">
 				<h2 class="forwp-seo-intro-card__title"><?php esc_html_e( 'Position providers', '4wp-seo-helper' ); ?></h2>
 				<p class="forwp-seo-intro-card__text">
-					<?php esc_html_e( 'Pick a card to open settings. Live connectors can look up Google SERP positions for your queries. Rank history on the Positions page starts after a key is saved.', '4wp-seo-helper' ); ?>
+					<?php esc_html_e( 'Pick a card to open settings. Live connectors can look up Google SERP positions for your queries. Rank history on the Rank Tracker page starts after a key is saved.', '4wp-seo-helper' ); ?>
 				</p>
 			</div>
 
@@ -598,7 +598,7 @@ final class Page {
 						<?php submit_button( __( 'Save provider', '4wp-seo-helper' ), 'primary', 'forwp_seo_save_position_providers', false ); ?>
 						<?php submit_button( __( 'Test connection', '4wp-seo-helper' ), 'secondary', 'forwp_seo_test_position_provider', false ); ?>
 						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::POSITIONS_PAGE_SLUG ) ); ?>">
-							<?php esc_html_e( 'Open Positions', '4wp-seo-helper' ); ?>
+							<?php esc_html_e( 'Open Rank Tracker', '4wp-seo-helper' ); ?>
 						</a>
 					</div>
 				</div>

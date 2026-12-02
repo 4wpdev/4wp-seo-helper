@@ -1967,72 +1967,377 @@ a.forwp-seo-pane-list__label:hover {
 	color: #50575e;
 }
 
-.forwp-seo-positions-ideas {
-	display: grid;
-	gap: 16px;
-	grid-template-columns: 1fr 1fr;
-}
-
-.forwp-seo-positions-ideas__lead {
+/* Rank Tracker → Related: ideas from PAA / Related searches. */
+.forwp-seo-ri-filters {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 	margin: 0 0 12px;
 }
 
-.forwp-seo-positions-ideas__group {
+.forwp-seo-ri-scroll {
+	max-height: calc(100vh - 200px);
+	overflow: auto;
+}
+
+.forwp-seo-ri-table {
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+.forwp-seo-ri-table thead th {
 	background: #fff;
-	border: 1px solid #dcdcde;
-	border-radius: 8px;
-	padding: 14px 16px;
+	position: sticky;
+	top: 0;
+	z-index: 2;
 }
 
-.forwp-seo-positions-ideas__group h2 {
+.forwp-seo-ri-table th,
+.forwp-seo-ri-table td {
+	padding: 6px 10px;
+	vertical-align: middle;
+}
+
+.forwp-seo-ri-table tbody tr:nth-child(odd) td {
+	background: #f6f7f7;
+}
+
+.forwp-seo-ri-table tbody tr.is-done {
+	opacity: .45;
+}
+
+.forwp-seo-ri-phrase {
 	font-size: 13px;
-	font-weight: 600;
-	margin: 0 0 10px;
+	min-width: 220px;
 }
 
-.forwp-seo-positions-ideas__list {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-}
-
-.forwp-seo-positions-ideas__list li {
-	border-top: 1px solid #f0f0f1;
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin: 0;
-	padding: 8px 0;
-}
-
-.forwp-seo-positions-ideas__list li:first-child {
-	border-top: 0;
-	padding-top: 0;
-}
-
-.forwp-seo-positions-ideas__phrase {
-	font-size: 13px;
-	line-height: 1.4;
-}
-
-.forwp-seo-positions-ideas__sources {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-}
-
-.forwp-seo-positions-ideas__sources abbr {
-	background: #f0f0f1;
+.forwp-seo-ri-type {
 	border-radius: 3px;
-	color: #646970;
-	cursor: default;
 	font-size: 11px;
 	padding: 1px 6px;
-	text-decoration: none;
+	white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-	.forwp-seo-positions-ideas {
-		grid-template-columns: 1fr;
-	}
+.forwp-seo-ri-type--paa {
+	background: #f0e6fa;
+	color: #5b2e91;
+}
+
+.forwp-seo-ri-type--related {
+	background: #e5f0fa;
+	color: #135e96;
+}
+
+.forwp-seo-ri-source {
+	color: #50575e;
+	font-size: 12px;
+}
+
+.forwp-seo-ri-geo {
+	margin-left: 4px;
+	white-space: nowrap;
+}
+
+.forwp-seo-ri-more {
+	background: #f0f0f1;
+	border-radius: 3px;
+	cursor: default;
+	font-size: 11px;
+	margin-left: 4px;
+	padding: 0 5px;
+}
+
+.forwp-seo-ri-seen {
+	color: #50575e;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.forwp-seo-ri-status {
+	white-space: nowrap;
+}
+
+.forwp-seo-ri-badge {
+	background: #f0f0f1;
+	border-radius: 3px;
+	color: #3c434a;
+	font-size: 11px;
+	margin-right: 4px;
+	padding: 1px 6px;
+}
+
+.forwp-seo-ri-badge--new {
+	background: #edfaef;
+	color: #00a32a;
+}
+
+.forwp-seo-ri-badge--hidden {
+	color: #8c8f94;
+}
+
+.forwp-seo-ri-actions {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.forwp-seo-ri-actions .button,
+.forwp-seo-ri-actions .button-link {
+	margin-left: 4px;
+}
+
+.forwp-seo-ri-actions .is-error {
+	border-color: #d63638;
+	color: #d63638;
+}
+
+/* Rank Tracker: tools + query + geo stay fixed, date columns scroll. */
+.components-tab-panel__tabs .forwp-seo-rt-add-toggle {
+	align-self: center;
+	margin: 0 12px 0 auto;
+}
+
+.forwp-seo-rt-add {
+	padding: 8px 12px;
+}
+
+.forwp-seo-rt-add .forwp-seo-positions-add__form {
+	gap: 8px 10px;
+}
+
+.forwp-seo-rt-add .forwp-seo-field__label {
+	font-size: 12px;
+	margin-bottom: 2px;
+}
+
+.forwp-seo-positions-bulk {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0 0;
+}
+
+.forwp-seo-positions-bulk__status {
+	color: #646970;
+}
+
+/* Scrolls both ways inside the box, so the header row can stick to its top. */
+.forwp-seo-rt-scroll {
+	border: 1px solid #c3c4c7;
+	max-height: calc(100vh - 140px);
+	max-width: 100%;
+	overflow: auto;
+}
+
+.forwp-seo-rt-table > thead > tr > th,
+.forwp-seo-rt-table > thead > tr > td {
+	border-bottom: 1px solid #c3c4c7;
+	position: sticky;
+	top: 0;
+	z-index: 3;
+}
+
+/* Top-left corner stays above both the sticky header and the sticky columns. */
+.forwp-seo-rt-table > thead > tr > th.forwp-seo-rt-fix,
+.forwp-seo-rt-table > thead > tr > td.forwp-seo-rt-fix {
+	z-index: 4;
+}
+
+/* Light column dividers. */
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-date,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-date {
+	border-left: 1px solid #f0f0f1;
+}
+
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix--query,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix--query {
+	border-left: 1px solid #f0f0f1;
+}
+
+.forwp-seo-rt-hl {
+	color: #646970;
+	font-size: 10px;
+	font-weight: 600;
+	margin-left: 1px;
+	vertical-align: super;
+}
+
+.forwp-seo-rt-table {
+	border: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	min-width: 100%;
+	table-layout: auto;
+	width: auto;
+}
+
+.forwp-seo-rt-table > thead > tr > *,
+.forwp-seo-rt-table > tbody > tr > * {
+	border-bottom: 1px solid #f0f0f1;
+	box-sizing: border-box;
+	height: 36px;
+	padding: 4px 8px;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.forwp-seo-rt-table > tbody > tr:nth-child(odd) > * {
+	background-color: #f6f7f7;
+}
+
+.forwp-seo-rt-table > tbody > tr:nth-child(even) > *,
+.forwp-seo-rt-table > thead > tr > * {
+	background-color: #fff;
+}
+
+/* Fixed columns: exact widths so the left offsets match and nothing shows through. */
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix {
+	overflow: hidden;
+	position: sticky;
+	z-index: 2;
+}
+
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix--cb,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix--cb {
+	left: 0;
+	max-width: 32px;
+	min-width: 32px;
+	padding: 4px 0 4px 8px;
+	width: 32px;
+}
+
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix--update,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix--update {
+	left: 32px;
+	max-width: 26px;
+	min-width: 26px;
+	padding: 4px 1px;
+	width: 26px;
+}
+
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix--delete,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix--delete {
+	left: 58px;
+	max-width: 26px;
+	min-width: 26px;
+	padding: 4px 1px;
+	width: 26px;
+}
+
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix--query,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix--query {
+	left: 84px;
+	max-width: 280px;
+	min-width: 280px;
+	text-overflow: ellipsis;
+	width: 280px;
+}
+
+.forwp-seo-rt-table > thead > tr > .forwp-seo-rt-fix--geo,
+.forwp-seo-rt-table > tbody > tr > .forwp-seo-rt-fix--geo {
+	border-right: 1px solid #c3c4c7;
+	left: 364px;
+	max-width: 52px;
+	min-width: 52px;
+	text-align: center;
+	width: 52px;
+}
+
+.forwp-seo-rt-table .forwp-seo-rt-fix--cb input[type="checkbox"] {
+	margin: 0;
+}
+
+.forwp-seo-rt-table .forwp-seo-positions-delete {
+	margin: 0;
+}
+
+/* Small tool icons. */
+.forwp-seo-rt-table .forwp-seo-positions-check__btn,
+.forwp-seo-rt-table .forwp-seo-positions-delete__btn {
+	height: 24px;
+	justify-content: center;
+	padding: 0;
+	width: 24px;
+}
+
+.forwp-seo-rt-table .forwp-seo-positions-check__btn .dashicons,
+.forwp-seo-rt-table .forwp-seo-positions-delete__btn .dashicons {
+	font-size: 16px;
+	height: 16px;
+	width: 16px;
+}
+
+.forwp-seo-rt-table .forwp-seo-rt-date {
+	font-variant-numeric: tabular-nums;
+	min-width: 92px;
+	text-align: center;
+}
+
+.forwp-seo-rt-pos {
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	color: inherit;
+	cursor: help;
+	font: inherit;
+	font-weight: 600;
+	padding: 2px 8px;
+}
+
+.forwp-seo-rt-pos:hover,
+.forwp-seo-rt-pos:focus {
+	background: #f0f6fc;
+	color: #135e96;
+}
+
+.forwp-seo-rt-table .forwp-seo-rt-fill {
+	width: 100%;
+}
+
+/* SERP popover next to a position cell. */
+.forwp-seo-rt-serp.forwp-seo-positions-preview__panel {
+	display: block;
+	left: 0;
+	position: fixed;
+	top: 0;
+	z-index: 100000;
+}
+
+.forwp-seo-rt-serp[hidden] {
+	display: none;
+}
+
+.forwp-seo-rt-serp__empty {
+	color: #646970;
+	margin: 0;
+	padding: 12px 16px;
+}
+
+.forwp-seo-rt-pos--error {
+	color: #d63638;
+	cursor: help;
+	display: inline-block;
+}
+
+.forwp-seo-rt-serp__label {
+	border-top: 1px solid #dcdcde;
+	color: #646970;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	margin: 0;
+	padding: 10px 16px 4px;
+	text-transform: uppercase;
+}
+
+.forwp-seo-rt-serp__ideas {
+	list-style: disc;
+	margin: 0;
+	padding: 0 16px 10px 32px;
+}
+
+.forwp-seo-rt-serp__ideas li {
+	margin: 0 0 2px;
 }
