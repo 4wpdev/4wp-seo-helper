@@ -4,7 +4,7 @@ Tags: seo, inventory, yoast, search console, google
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.8.0
+Stable tag: 2.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,6 +279,10 @@ When an administrator configures a connector under **Settings → Connectors** a
 5. GSC data sync, inventory Search Console metrics, and indexing actions
 
 == Changelog ==
+
+= 2.8.1 =
+* **llms.txt:** /llms.txt is served without a redirect to /llms.txt/.
+* **llms.txt:** links the LMS4WP course catalog (/courses/llms.txt) when LMS4WP is active; filter `forwp_seo_llms_links` for other files.
 
 = 2.8.0 =
 * **Positions:** reworked Positions page; queries are unique per query + country + language (gl, hl).

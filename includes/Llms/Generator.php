@@ -25,6 +25,17 @@ final class Generator {
 		add_action( 'init', [ $this, 'register_rewrite' ] );
 		add_filter( 'query_vars', [ $this, 'register_query_var' ] );
 		add_action( 'template_redirect', [ $this, 'maybe_output' ] );
+		add_filter( 'redirect_canonical', [ $this, 'keep_url' ] );
+	}
+
+	/**
+	 * Serve /llms.txt as is: no canonical redirect to /llms.txt/.
+	 *
+	 * @param string|false $redirect Redirect URL.
+	 * @return string|false
+	 */
+	public function keep_url( $redirect ) {
+		return (int) get_query_var( 'forwp_seo_llms' ) === 1 ? false : $redirect;
 	}
 
 	public static function activate(): void {
@@ -76,11 +87,7 @@ final class Generator {
 		);
 		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 
-		if ( empty( $posts ) ) {
-			return '';
-		}
-
-		$tech = TechArticle::get_instance();
+		$tech  = TechArticle::get_instance();
 		$items = [];
 		foreach ( $posts as $post ) {
 			if ( ! $tech->is_post_valid( $post ) ) {
@@ -92,25 +99,57 @@ final class Generator {
 			];
 		}
 
-		if ( empty( $items ) ) {
+		/**
+		 * Other llms.txt files of the site, linked from the root one.
+		 *
+		 * @param array<int, array{title: string, url: string}> $links Links.
+		 */
+		$links = (array) apply_filters( 'forwp_seo_llms_links', $this->default_links() );
+
+		if ( empty( $items ) && empty( $links ) ) {
 			return '';
 		}
 
-		$lines = [];
+		$lines   = [];
 		$lines[] = '# 4wp SEO TechArticle';
 		$lines[] = '';
 		$lines[] = '## Source';
 		$lines[] = home_url( '/' );
-		$lines[] = '';
-		$lines[] = '## TechArticle Pages';
-		foreach ( $items as $item ) {
-			$lines[] = '- ' . $item['title'] . ' — ' . $item['url'];
+		if ( $links ) {
+			$lines[] = '';
+			$lines[] = '## More llms.txt';
+			foreach ( $links as $link ) {
+				$lines[] = '- ' . $link['title'] . ' — ' . $link['url'];
+			}
+		}
+		if ( $items ) {
+			$lines[] = '';
+			$lines[] = '## TechArticle Pages';
+			foreach ( $items as $item ) {
+				$lines[] = '- ' . $item['title'] . ' — ' . $item['url'];
+			}
 		}
 		$lines[] = '';
 		$lines[] = '## Updated';
 		$lines[] = gmdate( 'Y-m-d H:i:s' ) . ' UTC';
 
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Known llms.txt files of other 4WP plugins: LMS4WP course catalog.
+	 *
+	 * @return array<int, array{title: string, url: string}>
+	 */
+	private function default_links(): array {
+		$links = [];
+		if ( class_exists( '\\ForWP\\LMS\\Frontend\\CourseLlms' ) ) {
+			$links[] = [
+				'title' => 'Courses (LMS4WP catalog)',
+				'url'   => home_url( '/courses/llms.txt' ),
+			];
+		}
+		return $links;
 	}
 }
 
