@@ -19,6 +19,7 @@ final class Release {
 	public const MODULE_GSC           = 'gsc';
 	public const MODULE_LLMS          = 'llms';
 	public const MODULE_CROSSPOSTING  = 'crossposting';
+	public const MODULE_VIDEO         = 'video';
 
 	/**
 	 * Modules exposed in the WordPress.org 1.0.0 release.

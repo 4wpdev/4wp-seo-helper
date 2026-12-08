@@ -1,0 +1,32 @@
+.forwp-seo-video-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
+	font-size: 0.875rem;
+	color: inherit;
+	opacity: 0.8;
+}
+
+.forwp-seo-video-meta__sep {
+	opacity: 0.6;
+}
+
+.forwp-seo-video-transcript {
+	margin-top: var(--wp--preset--spacing--50, 2.5rem);
+}
+
+.forwp-seo-video-transcript__details > summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.forwp-seo-video-transcript__text {
+	margin-top: 0.75em;
+}
+
+.forwp-seo-video-placeholder {
+	opacity: 0.6;
+	font-style: italic;
+}

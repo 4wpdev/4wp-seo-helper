@@ -9,6 +9,7 @@ namespace Forwp\SeoHelper\Drive;
 
 use Forwp\SeoHelper\Blocks\TechArticleWrappers;
 use Forwp\SeoHelper\Content\TechArticleMarkup;
+use Forwp\SeoHelper\Video\Blocks as VideoBlocks;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -58,6 +59,25 @@ final class Capabilities {
 				'TechArticle Common mistakes',
 				'Common mistakes, Типові помилки',
 				'Role: common mistakes. List or paragraphs until the next H2.'
+			),
+			// Single Video Page wraps: any Map (video packages import as plain articles).
+			self::row(
+				'video-outcomes',
+				VideoBlocks::OUTCOMES_BLOCK,
+				'Video Learning outcomes',
+				'Learning outcomes, What you will learn, Що ви навчитесь',
+				'Role: what the viewer can do after the video. List until the next H2 → Schema.org teaches.',
+				'single',
+				[]
+			),
+			self::row(
+				'video-references',
+				VideoBlocks::REFERENCES_BLOCK,
+				'Video References',
+				'References, Technical references, Документація',
+				'Role: documentation, GitHub, API links until the next H2 → Schema.org citation.',
+				'single',
+				[]
 			),
 		];
 	}
@@ -136,7 +156,8 @@ final class Capabilities {
 		string $label,
 		string $heading_seed,
 		string $prompt,
-		string $span = 'single'
+		string $span = 'single',
+		array $maps = [ self::MAP ]
 	): array {
 		return [
 			'id'            => $id,
@@ -144,7 +165,7 @@ final class Capabilities {
 			'plugin'        => '4wp-seo-helper',
 			'block'         => $block,
 			'label'         => $label,
-			'maps'          => [ self::MAP ],
+			'maps'          => $maps,
 			'wrap'          => 'section',
 			'span'          => 'multi' === $span ? 'multi' : 'single',
 			'match'         => [
