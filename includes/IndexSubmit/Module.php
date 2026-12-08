@@ -280,7 +280,7 @@ final class Module {
 		$post_id = (int) $request->get_param( 'post_id' );
 		$post    = get_post( $post_id );
 		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || ! Bing::is_ready() ) {
-			return new WP_REST_Response( [ 'ok' => false, 'html' => self::bing_marker_html( $post_id ) ] );
+			return new WP_REST_Response( [ 'ok' => false, 'html' => self::bing_marker_html( $post_id ), 'slots' => self::row_slots( $post_id ) ] );
 		}
 
 		$info = Bing::url_info( (string) get_permalink( $post ) );
@@ -302,8 +302,88 @@ final class Module {
 				'ok'      => $info['ok'],
 				'message' => $info['message'],
 				'html'    => self::bing_marker_html( $post_id ),
+				'slots'   => self::row_slots( $post_id ),
 			]
 		);
+	}
+
+	/**
+	 * Fresh HTML of the Bing / IndexNow slots of one row (Index, Index requested, Last crawl).
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	public static function row_slots( int $post_id ): array {
+		return [
+			Settings::PROVIDER_BING     => [
+				'index'     => self::bing_marker_html( $post_id ),
+				'requested' => self::requested_slot_html( $post_id, Settings::PROVIDER_BING ),
+				'crawl'     => self::bing_crawl_html( $post_id ),
+			],
+			Settings::PROVIDER_INDEXNOW => [
+				'requested' => self::requested_slot_html( $post_id, Settings::PROVIDER_INDEXNOW ),
+			],
+		];
+	}
+
+	/** @return array{at: int, ok: bool, message: string}|null Last send to a provider. */
+	public static function last_send( int $post_id, string $provider ): ?array {
+		$log = $post_id > 0 ? get_post_meta( $post_id, self::META_LOG, true ) : '';
+		if ( ! is_array( $log ) || empty( $log[ $provider ] ) || ! is_array( $log[ $provider ] ) ) {
+			return null;
+		}
+		return [
+			'at'      => (int) ( $log[ $provider ]['at'] ?? 0 ),
+			'ok'      => ! empty( $log[ $provider ]['ok'] ),
+			'message' => (string) ( $log[ $provider ]['message'] ?? '' ),
+		];
+	}
+
+	/**
+	 * Sent and still current: the last send to this provider succeeded and the post has not
+	 * changed since. The Inventory shows that button half-active (it stays clickable).
+	 */
+	public static function is_sent_current( int $post_id, string $provider ): bool {
+		$last = self::last_send( $post_id, $provider );
+		if ( null === $last || ! $last['ok'] || $last['at'] < 1 ) {
+			return false;
+		}
+		$modified = (int) get_post_modified_time( 'U', true, $post_id );
+		return $modified <= $last['at'];
+	}
+
+	/** @return array<string, bool> */
+	public static function sent_state( int $post_id ): array {
+		$out = [];
+		foreach ( self::all_providers() as $provider ) {
+			$out[ $provider ] = self::is_sent_current( $post_id, $provider );
+		}
+		return $out;
+	}
+
+	/** "Index requested" slot: date of the last send; a failed send shows ✗ with the reason on hover. */
+	public static function requested_slot_html( int $post_id, string $provider ): string {
+		$last = self::last_send( $post_id, $provider );
+		if ( null === $last || $last['at'] < 1 ) {
+			return '—';
+		}
+		$date = wp_date( 'd.m.Y H:i', $last['at'] );
+		if ( $last['ok'] ) {
+			return '<span class="forwp-seo-index-sent" title="' . esc_attr( $last['message'] ) . '">' . esc_html( $date ) . '</span>';
+		}
+		return '<span class="forwp-seo-index-sent forwp-seo-index-sent--bad" title="' . esc_attr( $last['message'] ) . '">✗ ' . esc_html( $date ) . '</span>';
+	}
+
+	/** "Last crawl" slot for Bing, from the last Bing → Status answer. */
+	public static function bing_crawl_html( int $post_id ): string {
+		$info = $post_id > 0 ? get_post_meta( $post_id, self::META_BING, true ) : '';
+		if ( ! is_array( $info ) || empty( $info['crawled'] ) ) {
+			return '—';
+		}
+		return esc_html( wp_date( 'd.m.Y H:i', (int) $info['crawled'] ) );
+	}
+
+	public static function indexnow_crawl_html(): string {
+		return '<span title="' . esc_attr__( 'Coming soon: bot visits from the server logs', '4wp-seo-helper' ) . '">—</span>';
 	}
 
 	/**
@@ -321,6 +401,12 @@ final class Module {
 			$title = __( 'Bing: not checked yet (Bing → Status)', '4wp-seo-helper' );
 		} elseif ( empty( $info['crawled'] ) ) {
 			$title = __( 'Bing: not crawled yet — not in the Bing index', '4wp-seo-helper' );
+			$sent  = self::last_send( $post_id, Settings::PROVIDER_BING );
+			if ( null !== $sent && $sent['ok'] ) {
+				$tone = 'ok';
+				/* translators: %s: date and time */
+				$title = sprintf( __( 'Bing: sent %s, waiting for the crawl', '4wp-seo-helper' ), wp_date( 'd.m.Y H:i', $sent['at'] ) );
+			}
 		} else {
 			$tone  = 200 === (int) $info['http'] ? 'good' : 'bad';
 			$title = sprintf(
@@ -345,6 +431,7 @@ final class Module {
 
 	private static function engine_icon( string $class, string $tone, string $title ): string {
 		$icons = [
+			'ok'   => 'dashicons-warning',
 			'good' => 'dashicons-yes-alt',
 			'bad'  => 'dashicons-dismiss',
 			'soon' => 'dashicons-clock',
@@ -394,6 +481,8 @@ final class Module {
 				'message'  => implode( ' ', $messages ),
 				'quota'    => self::quota_summary(),
 				'titles'   => self::button_titles( (int) $post->ID ),
+				'slots'    => self::row_slots( (int) $post->ID ),
+				'sent'     => self::sent_state( (int) $post->ID ),
 			]
 		);
 	}
@@ -451,7 +540,8 @@ final class Module {
 		$out = [];
 		foreach ( $base as $provider => $text ) {
 			$last             = self::last_result_text( $post_id, $provider );
-			$out[ $provider ] = $text . ( '' !== $last ? "\n" . __( 'Last:', '4wp-seo-helper' ) . ' ' . $last : '' );
+			$prefix           = self::is_sent_current( $post_id, $provider ) ? __( 'Already sent, the post has not changed since. Click to send again.', '4wp-seo-helper' ) . "\n" : '';
+			$out[ $provider ] = $prefix . $text . ( '' !== $last ? "\n" . __( 'Last:', '4wp-seo-helper' ) . ' ' . $last : '' );
 		}
 		return $out;
 	}

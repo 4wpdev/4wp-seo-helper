@@ -1164,7 +1164,22 @@ final class InventoryListTable extends \WP_List_Table {
 	 * @param array<string, mixed> $item
 	 */
 	private function render_gsc_index_requested_cell( array $item ): string {
-		return esc_html( $this->format_gsc_unix_time( (int) ( $item['gsc_index_requested_at'] ?? 0 ) ) );
+		$post_id = 'term' === ( $item['object_kind'] ?? '' ) ? 0 : (int) ( $item['post_id'] ?? 0 );
+
+		return $this->engine_stack(
+			esc_html( $this->format_gsc_unix_time( (int) ( $item['gsc_index_requested_at'] ?? 0 ) ) ),
+			\Forwp\SeoHelper\IndexSubmit\Module::requested_slot_html( $post_id, \Forwp\SeoHelper\IndexSubmit\Settings::PROVIDER_BING ),
+			\Forwp\SeoHelper\IndexSubmit\Module::requested_slot_html( $post_id, \Forwp\SeoHelper\IndexSubmit\Settings::PROVIDER_INDEXNOW )
+		);
+	}
+
+	/** Three slots (Google, Bing, IndexNow) in line with the engine groups of "Index actions". */
+	private function engine_stack( string $google, string $bing, string $indexnow ): string {
+		return '<div class="forwp-seo-index-stack forwp-seo-index-stack--text">'
+			. '<div class="forwp-seo-index-slot forwp-seo-index-slot--google">' . $google . '</div>'
+			. '<div class="forwp-seo-index-slot forwp-seo-index-slot--bing">' . $bing . '</div>'
+			. '<div class="forwp-seo-index-slot forwp-seo-index-slot--indexnow">' . $indexnow . '</div>'
+			. '</div>';
 	}
 
 	/**
@@ -1195,7 +1210,7 @@ final class InventoryListTable extends \WP_List_Table {
 			);
 		};
 
-		$provider_button = function ( string $provider, string $label ) use ( $button, $is_term, $usable, $off_terms, $settings, $titles ): string {
+		$provider_button = function ( string $provider, string $label ) use ( $button, $is_term, $usable, $off_terms, $settings, $titles, $object_id ): string {
 			$on = \Forwp\SeoHelper\IndexSubmit\Module::is_enabled( $provider );
 			if ( $is_term ) {
 				$title = $off_terms;
@@ -1204,7 +1219,8 @@ final class InventoryListTable extends \WP_List_Table {
 			} else {
 				$title = (string) ( $titles[ $provider ] ?? '' );
 			}
-			return $button( 'forwp-seo-index-submit', $label, $title, $usable && $on && ! $is_term, ' data-provider="' . esc_attr( $provider ) . '"' );
+			$sent = ! $is_term && \Forwp\SeoHelper\IndexSubmit\Module::is_sent_current( $object_id, $provider );
+			return $button( 'forwp-seo-index-submit' . ( $sent ? ' is-sent' : '' ), $label, $title, $usable && $on && ! $is_term, ' data-provider="' . esc_attr( $provider ) . '"' );
 		};
 
 		$bing_key = \Forwp\SeoHelper\IndexSubmit\Bing::is_ready();
@@ -1244,7 +1260,13 @@ final class InventoryListTable extends \WP_List_Table {
 	 * @param array<string, mixed> $item
 	 */
 	private function render_gsc_last_crawl_cell( array $item ): string {
-		return esc_html( $this->format_gsc_iso_time( (string) ( $item['gsc_last_crawl'] ?? '' ) ) );
+		$post_id = 'term' === ( $item['object_kind'] ?? '' ) ? 0 : (int) ( $item['post_id'] ?? 0 );
+
+		return $this->engine_stack(
+			esc_html( $this->format_gsc_iso_time( (string) ( $item['gsc_last_crawl'] ?? '' ) ) ),
+			\Forwp\SeoHelper\IndexSubmit\Module::bing_crawl_html( $post_id ),
+			\Forwp\SeoHelper\IndexSubmit\Module::indexnow_crawl_html()
+		);
 	}
 
 	private function render_focus_keyphrases_cell( string $value ): string {

@@ -4,7 +4,7 @@ Tags: seo, inventory, yoast, search console, google
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.11.0
+Stable tag: 2.11.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,6 +279,10 @@ When an administrator configures a connector under **Settings → Connectors** a
 5. GSC data sync, inventory Search Console metrics, and indexing actions
 
 == Changelog ==
+
+= 2.11.1 =
+* **No more alerts** after Index actions: Index requested and Last crawl are split by engine like the Index column. After Bing → Submit or IndexNow → Ping all the send date appears in its row (✗ with the reason on hover if it failed); Bing → Status fills the Bing crawl date. A Bing URL that was sent but not crawled yet shows an orange "waiting for the crawl" icon.
+* **Half-active send buttons**: Google → API, Bing → Submit and IndexNow → Ping all fade after a successful send while the post has not changed since; they stay clickable and become fully active again when the post is updated or the last send failed.
 
 = 2.11.0 =
 * **IndexNow**: third Index submit provider — one ping shared by Bing, Yandex, Seznam, Naver and other engines of the protocol (not Google). The site key is created automatically and served at `/{key}.txt`; on/off, auto on publish and daily limit like the other providers.

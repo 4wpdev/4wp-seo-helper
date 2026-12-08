@@ -90,8 +90,8 @@
 	function updateRowFromResponse( row, response ) {
 		var inspect = response.inspect || {};
 		var statusCell = row.querySelector( '.column-gsc_index_status .forwp-seo-index-slot--google' ) || row.querySelector( '.column-gsc_index_status' );
-		var requestedCell = row.querySelector( '.column-gsc_index_requested' );
-		var crawlCell = row.querySelector( '.column-gsc_last_crawl' );
+		var requestedCell = row.querySelector( '.column-gsc_index_requested .forwp-seo-index-slot--google' );
+		var crawlCell = row.querySelector( '.column-gsc_last_crawl .forwp-seo-index-slot--google' );
 
 		if ( statusCell ) {
 			statusCell.innerHTML = renderIndexStatus( inspect );
@@ -199,28 +199,37 @@
 			} );
 	}
 
-	// Bing → Status: crawl data from Bing Webmaster (GetUrlInfo), shown as the "B" marker.
+	// Bing / IndexNow slots of the row (Index, Index requested, Last crawl) from the server answer.
+	var slotColumns = { index: 'gsc_index_status', requested: 'gsc_index_requested', crawl: 'gsc_last_crawl' };
+
+	function updateEngineSlots( row, slots ) {
+		Object.keys( slots || {} ).forEach( function ( engine ) {
+			Object.keys( slots[ engine ] || {} ).forEach( function ( part ) {
+				var slot = slotColumns[ part ] && row.querySelector( '.column-' + slotColumns[ part ] + ' .forwp-seo-index-slot--' + engine );
+				if ( slot ) {
+					slot.innerHTML = slots[ engine ][ part ];
+					slot.classList.remove( 'is-flash' );
+					void slot.offsetWidth;
+					slot.classList.add( 'is-flash' );
+				}
+			} );
+		} );
+	}
+
+	// Bing → Status: crawl data from Bing Webmaster (GetUrlInfo); errors go to the icon tooltip.
 	function handleBingStatus( row, button ) {
 		setRowBusy( row, true );
 		setButtonLabel( button, cfg.i18n.refreshing );
 
 		apiRequest( 'index-submit/bing-status', 'POST', { post_id: parseInt( button.getAttribute( 'data-post-id' ), 10 ) } )
 			.then( function ( response ) {
-				var current = row.querySelector( '.forwp-seo-bing-marker' );
-				var slot = row.querySelector( '.forwp-seo-index-slot--bing' );
-				if ( response.html ) {
-					if ( current ) {
-						current.outerHTML = response.html;
-					} else if ( slot ) {
-						slot.innerHTML = response.html;
-					}
-				}
+				updateEngineSlots( row, response.slots );
 				if ( ! response.ok && response.message ) {
-					window.alert( response.message );
+					showSlotError( row, 'gsc_index_status', 'bing', response.message );
 				}
 			} )
 			.catch( function ( err ) {
-				window.alert( err.message || cfg.i18n.error );
+				showSlotError( row, 'gsc_index_status', 'bing', err.message || cfg.i18n.error );
 			} )
 			.finally( function () {
 				setRowBusy( row, false );
@@ -270,21 +279,51 @@
 		apiRequest( 'index-submit', 'POST', body )
 			.then( function ( response ) {
 				var titles = response.titles || {};
+				var sent = response.sent || {};
 				row.querySelectorAll( '.forwp-seo-index-submit[data-provider]' ).forEach( function ( btn ) {
 					var key = btn.getAttribute( 'data-provider' );
-					if ( titles[ key ] && ! btn.hasAttribute( 'aria-disabled' ) ) {
+					if ( btn.hasAttribute( 'aria-disabled' ) ) {
+						return;
+					}
+					if ( titles[ key ] ) {
 						btn.title = titles[ key ];
 					}
+					btn.classList.toggle( 'is-sent', !! sent[ key ] );
 				} );
-				window.alert( response.message || cfg.i18n.error );
+				if ( provider && provider !== 'google' ) {
+					updateEngineSlots( row, response.slots );
+				}
+				// Google API has no slot of its own: its result shows on the button.
+				var note = response.message || cfg.i18n.error;
+				if ( ! provider || provider === 'google' || ! response.ok ) {
+					showSlotError( row, 'gsc_index_requested', provider || 'google', note, response.ok );
+				}
 			} )
 			.catch( function ( err ) {
-				window.alert( err.message || cfg.i18n.error );
+				showSlotError( row, 'gsc_index_requested', provider || 'google', err.message || cfg.i18n.error );
 			} )
 			.finally( function () {
 				setRowBusy( row, false );
 				restoreButtonLabels( row );
 			} );
+	}
+
+	// Short inline note in a slot instead of an alert; the full text stays in the tooltip.
+	function showSlotError( row, column, engine, message, ok ) {
+		var slot = row.querySelector( '.column-' + column + ' .forwp-seo-index-slot--' + engine );
+		if ( ! slot ) {
+			return;
+		}
+		var old = slot.querySelector( '.forwp-seo-index-note' );
+		if ( old ) {
+			old.remove();
+		}
+		var note = document.createElement( 'span' );
+		note.className = 'forwp-seo-index-note' + ( ok ? ' is-ok' : ' is-bad' );
+		note.textContent = ok ? '✓' : '✗';
+		note.title = message;
+		note.setAttribute( 'aria-label', message );
+		slot.appendChild( note );
 	}
 
 	document.addEventListener( 'click', function ( event ) {

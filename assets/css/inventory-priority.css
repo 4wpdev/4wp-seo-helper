@@ -1476,3 +1476,41 @@
 	cursor: help;
 	opacity: 0.7;
 }
+
+.forwp-seo-index-stack--text .forwp-seo-index-slot {
+	align-items: flex-end;
+	justify-content: flex-start;
+	padding-bottom: 4px;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.forwp-seo-index-sent--bad,
+.forwp-seo-index-note.is-bad {
+	color: #b32d2e;
+	cursor: help;
+}
+
+.forwp-seo-index-note.is-ok {
+	color: #2e7d32;
+	cursor: help;
+}
+
+.forwp-seo-index-slot.is-flash {
+	animation: forwp-seo-index-flash 1.6s ease-out;
+}
+
+@keyframes forwp-seo-index-flash {
+	from { background: #fff4c2; }
+	to { background: transparent; }
+}
+
+/* Sent and the post has not changed since: half-active, still clickable. */
+.forwp-seo-gsc-actions .button.forwp-seo-index-submit.is-sent:not(:disabled) {
+	opacity: 0.5;
+}
+
+.forwp-seo-gsc-actions .button.forwp-seo-index-submit.is-sent:not(:disabled):hover,
+.forwp-seo-gsc-actions .button.forwp-seo-index-submit.is-sent:not(:disabled):focus {
+	opacity: 1;
+}
