@@ -24,13 +24,12 @@ A plugin by **[4WP](https://4wp.dev/)**
 - **Post type discovery** — public CPTs with `show_ui`; exclude via filter
 - **AI Assistant** — WordPress AI Client (`Settings → Connectors`); inventory Generate for title / description / keyphrases
 - **Dashboard & Dynamics** — configurable widgets, 7/28/90d GSC ranges; change list with pagination
-- **Cross posting** — Platforms taxonomy, publish delay, editor sidebar (send + Telegram), schedule, publication log / board (Drive `meta.json` packages)
 
 ### Coming soon (in codebase)
 
 TechArticle schema & blocks and LLMS.txt ship in future releases. They appear as **Coming soon** in wp-admin.
 
-**Google Search Console** and **Cross posting** are enabled when marked public in `Release` (`MODULE_GSC`, `MODULE_CROSSPOSTING`).
+**Google Search Console** is enabled when marked public in `Release` (`MODULE_GSC`). Cross posting moved to 4WP Social (2.12.0).
 
 ## How it works
 
@@ -110,7 +109,6 @@ add_filter( 'forwp_seo_public_modules', function () {
 		\Forwp\SeoHelper\Core\Release::MODULE_TECHARTICLE,
 		\Forwp\SeoHelper\Core\Release::MODULE_GSC,
 		\Forwp\SeoHelper\Core\Release::MODULE_LLMS,
-		\Forwp\SeoHelper\Core\Release::MODULE_CROSSPOSTING,
 	];
 } );
 ```

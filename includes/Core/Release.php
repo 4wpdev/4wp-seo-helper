@@ -18,7 +18,6 @@ final class Release {
 	public const MODULE_TECHARTICLE   = 'techarticle';
 	public const MODULE_GSC           = 'gsc';
 	public const MODULE_LLMS          = 'llms';
-	public const MODULE_CROSSPOSTING  = 'crossposting';
 	public const MODULE_VIDEO         = 'video';
 
 	/**
@@ -46,7 +45,6 @@ final class Release {
 		 *     Release::MODULE_TECHARTICLE,
 		 *     Release::MODULE_GSC,
 		 *     Release::MODULE_LLMS,
-		 *     Release::MODULE_CROSSPOSTING,
 		 * ] );
 		 *
 		 * @param list<string> $modules Module slugs from MODULE_* constants.

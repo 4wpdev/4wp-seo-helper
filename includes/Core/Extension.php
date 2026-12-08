@@ -11,7 +11,6 @@ use Forwp\SeoHelper\Admin\Editor;
 use Forwp\SeoHelper\Admin\Menu;
 use Forwp\SeoHelper\Admin\Notices;
 use Forwp\SeoHelper\Blocks\TechArticleWrappers;
-use Forwp\SeoHelper\CrossPosting\Module as CrossPostingModule;
 use Forwp\SeoHelper\Drive\Capabilities as DriveCapabilities;
 use Forwp\SeoHelper\Gsc\Admin as GscAdmin;
 use Forwp\SeoHelper\Gsc\Indexing;
@@ -56,7 +55,6 @@ final class Extension {
 		\Forwp\SeoHelper\IndexSubmit\Module::get_instance();
 		DriveCapabilities::init();
 		Generator::get_instance();
-		CrossPostingModule::get_instance();
 		InventoryModule::get_instance();
 		AbilitiesModule::get_instance();
 		PositionsModule::get_instance();
@@ -101,7 +99,6 @@ final class Extension {
 	public function maybe_boot_editor(): void {
 		if (
 			Release::is_module_public( Release::MODULE_TECHARTICLE )
-			|| Release::is_module_public( Release::MODULE_CROSSPOSTING )
 			|| Release::is_module_public( Release::MODULE_GSC )
 		) {
 			Editor::get_instance();

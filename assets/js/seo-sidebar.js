@@ -207,11 +207,6 @@
 			};
 		}, [ postExcerpt ] );
 
-		const [ cross, setCross ] = useState( null );
-		const [ crossLoading, setCrossLoading ] = useState( false );
-		const [ crossError, setCrossError ] = useState( '' );
-		const [ notifyBusy, setNotifyBusy ] = useState( false );
-		const [ notifyNote, setNotifyNote ] = useState( '' );
 		const [ serverTechArticle, setServerTechArticle ] = useState( null );
 		const [ gscStatus, setGscStatus ] = useState( null );
 		const [ gscLoading, setGscLoading ] = useState( true );
@@ -315,55 +310,6 @@
 				cancelled = true;
 			};
 		}, [ postId, postType ] );
-
-		const sendTelegram = async () => {
-			if ( ! postId || notifyBusy || ! apiFetch ) {
-				return;
-			}
-			setNotifyBusy( true );
-			setNotifyNote( '' );
-			try {
-				await apiFetch( {
-					path: '/forwp-seo/v1/crosspost/notify',
-					method: 'POST',
-					data: { post_id: postId },
-					headers: {
-						'X-WP-Nonce': settings.nonce,
-					},
-				} );
-				setNotifyNote( __( 'Sent to Telegram.', '4wp-seo-helper' ) );
-			} catch ( err ) {
-				setNotifyNote( err?.message || __( 'Could not send the Telegram message.', '4wp-seo-helper' ) );
-			} finally {
-				setNotifyBusy( false );
-			}
-		};
-
-		const loadCrossposting = async ( fresh = false ) => {
-			if ( ! postId || ! settings.crosspostingEnabled || ! apiFetch ) {
-				return;
-			}
-			setCrossLoading( true );
-			setCrossError( '' );
-			try {
-				const response = await apiFetch( {
-					path: '/forwp-seo/v1/crosspost?post_id=' + postId + ( fresh === true ? '&fresh=1' : '' ),
-					headers: {
-						'X-WP-Nonce': settings.nonce,
-					},
-				} );
-				setCross( response );
-			} catch ( err ) {
-				setCross( null );
-				setCrossError( err?.message || __( 'Could not load cross posting status.', '4wp-seo-helper' ) );
-			} finally {
-				setCrossLoading( false );
-			}
-		};
-
-		useEffect( () => {
-			loadCrossposting();
-		}, [ postId, postStatus ] );
 
 		// Steps required for JSON-LD; Code (`core/code`) is optional enrichment — not TechArticle Context.
 		const isValid = serverTechArticle?.valid || hasSteps;
@@ -561,160 +507,6 @@
 			},
 			llmsPreview
 		);
-
-		const crossVariantLabel = ( variant ) => {
-			const labels = {
-				ready: __( 'Variant ready', '4wp-seo-helper' ),
-				draft: __( 'Variant in progress', '4wp-seo-helper' ),
-				empty: __( 'Variant file is empty', '4wp-seo-helper' ),
-				missing: __( 'Variant file missing', '4wp-seo-helper' ),
-				skipped: __( 'Skipped', '4wp-seo-helper' ),
-				none: __( 'No variant', '4wp-seo-helper' ),
-			};
-			return labels[ variant ] || variant || '';
-		};
-
-		const crossPlatformRow = ( item ) =>
-			el(
-				'li',
-				{
-					key: item.key,
-					style: {
-						padding: '6px 0',
-						borderBottom: '1px solid #f0f0f1',
-						margin: 0,
-					},
-				},
-				el(
-					'div',
-					{ style: { display: 'flex', justifyContent: 'space-between', gap: '8px' } },
-					el(
-						'span',
-						null,
-						el( 'strong', null, item.label ),
-						el(
-							'span',
-							{ style: { marginLeft: '6px', color: '#646970', fontSize: '11px' } },
-							item.mode === 'api' ? __( 'API', '4wp-seo-helper' ) : __( 'Manual', '4wp-seo-helper' )
-						),
-						item.open_url
-							? el(
-								'a',
-								{
-									href: item.open_url,
-									target: '_blank',
-									rel: 'noopener',
-									'data-forwp-crosspost-post': String( postId ),
-									'data-forwp-crosspost-platform': item.key,
-									title: __( 'Open', '4wp-seo-helper' ) + ' ' + item.label,
-									'aria-label': __( 'Open', '4wp-seo-helper' ) + ' ' + item.label,
-									style: { marginLeft: '4px', textDecoration: 'none', verticalAlign: 'middle' },
-								},
-								el( 'span', { className: 'dashicons dashicons-external', style: { fontSize: '16px', width: '16px', height: '16px' } } )
-							)
-							: null
-					),
-					item.posted
-						? el(
-							'a',
-							{ href: item.url || undefined, target: '_blank', rel: 'noopener noreferrer' },
-							__( 'Posted', '4wp-seo-helper' )
-						)
-						: el( 'span', { style: { color: '#646970' } }, __( 'Not posted', '4wp-seo-helper' ) )
-				),
-				el(
-					'div',
-					{ style: { color: '#646970', fontSize: '11px' } },
-					crossVariantLabel( item.variant )
-				)
-			);
-
-		let crosspostingBody;
-		if ( ! settings.crosspostingEnabled ) {
-			crosspostingBody = [
-				el(
-					'p',
-					{ key: 'off' },
-					__( 'Cross posting module is disabled. Enable it in 4wp SEO settings.', '4wp-seo-helper' )
-				),
-			];
-		} else if ( crossLoading && ! cross ) {
-			crosspostingBody = [ el( Spinner, { key: 'spin' } ) ];
-		} else if ( crossError ) {
-			crosspostingBody = [
-				el( Notice, { key: 'err', status: 'error', isDismissible: false }, crossError ),
-			];
-		} else if ( ! cross || ! cross.package ) {
-			crosspostingBody = [
-				el(
-					'p',
-					{ key: 'none' },
-					__( 'No meta.json package for this post. Import it from 4WP Drive to cross-post.', '4wp-seo-helper' )
-				),
-			];
-		} else {
-			const original = cross.original || {};
-			crosspostingBody = [
-				el(
-					'p',
-					{ key: 'original' },
-					__( 'Original:', '4wp-seo-helper' ) + ' ',
-					original.url
-						? el( 'a', { href: original.url, target: '_blank', rel: 'noopener noreferrer' }, original.status || '—' )
-						: original.status || '—'
-				),
-				el(
-					'p',
-					{ key: 'delay' },
-					cross.republish_at
-						? __( 'Cross-post from:', '4wp-seo-helper' ) +
-							' ' +
-							new Date( cross.republish_at ).toLocaleString()
-						: __( 'Cross-post delay:', '4wp-seo-helper' ) +
-							' ' +
-							cross.delay_hours +
-							' ' +
-							__( 'h after publishing', '4wp-seo-helper' )
-				),
-				cross.sync_error
-					? el( Notice, { key: 'sync', status: 'warning', isDismissible: false }, cross.sync_error )
-					: null,
-				cross.platforms && cross.platforms.length
-					? el(
-						'ul',
-						{ key: 'list', style: { margin: 0, padding: 0, listStyle: 'none' } },
-						...cross.platforms.map( crossPlatformRow )
-					)
-					: el(
-						'p',
-						{ key: 'empty' },
-						__( 'No enabled platforms in this package.', '4wp-seo-helper' ),
-						settings.platformsUrl
-							? el( 'span', null, ' ', el( 'a', { href: settings.platformsUrl }, __( 'Manage platforms', '4wp-seo-helper' ) ) )
-							: null
-					),
-				el(
-					Button,
-					{
-						key: 'notify',
-						variant: 'primary',
-						isBusy: notifyBusy,
-						disabled: notifyBusy,
-						onClick: sendTelegram,
-						style: { marginTop: '8px', marginRight: '8px' },
-					},
-					__( 'Send to Telegram', '4wp-seo-helper' )
-				),
-				notifyNote
-					? el( 'p', { key: 'notify-note', style: { margin: '8px 0 0' } }, notifyNote )
-					: null,
-				el(
-					Button,
-					{ key: 'refresh', variant: 'secondary', isBusy: crossLoading, disabled: crossLoading, onClick: () => loadCrossposting( true ), style: { marginTop: '8px' } },
-					__( 'Refresh', '4wp-seo-helper' )
-				),
-			].filter( Boolean );
-		}
 
 		const formatRequestedAt = ( ts ) => {
 			const n = parseInt( ts, 10 );
@@ -1036,16 +828,6 @@
 				)
 			);
 		}
-		if ( settings.crosspostingPublic ) {
-			sidebarPanels.push(
-				el(
-					PanelBody,
-					{ key: 'cross', title: __( 'Cross posting', '4wp-seo-helper' ), initialOpen: false },
-					...crosspostingBody
-				)
-			);
-		}
-
 		return el(
 			wp.element.Fragment,
 			null,

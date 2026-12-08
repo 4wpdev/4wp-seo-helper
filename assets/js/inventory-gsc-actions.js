@@ -33,13 +33,12 @@
 		if ( Number.isNaN( date.getTime() ) ) {
 			return String( value || '—' );
 		}
-		return date.toLocaleString( undefined, {
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-		} );
+		// Same format as the server cells (PHP wp_date 'd.m.Y H:i').
+		function pad( n ) {
+			return n < 10 ? '0' + n : String( n );
+		}
+		return pad( date.getDate() ) + '.' + pad( date.getMonth() + 1 ) + '.' + date.getFullYear() +
+			' ' + pad( date.getHours() ) + ':' + pad( date.getMinutes() );
 	}
 
 	function coverageTone( coverage, verdict ) {

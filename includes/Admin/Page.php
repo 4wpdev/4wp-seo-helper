@@ -8,8 +8,6 @@ namespace Forwp\SeoHelper\Admin;
 use Forwp\SeoHelper\Abilities\Module as AbilitiesModule;
 use Forwp\SeoHelper\Abilities\Settings as AbilitiesSettings;
 use Forwp\SeoHelper\Core\Release;
-use Forwp\SeoHelper\CrossPosting\Module as CrossPostingModule;
-use Forwp\SeoHelper\CrossPosting\Platforms;
 use Forwp\SeoHelper\Gsc\Admin as GscAdmin;
 use Forwp\SeoHelper\Gsc\Module as GscModule;
 use Forwp\SeoHelper\Gsc\Sync as GscSync;
@@ -86,7 +84,6 @@ final class Page {
 
 		$is_connected         = GscAdmin::get_instance()->is_connected();
 		$gsc_enabled          = GscModule::get_instance()->is_enabled();
-		$crossposting_enabled = CrossPostingModule::get_instance()->is_enabled();
 		$inventory_enabled    = InventoryModule::get_instance()->is_enabled();
 		$seo_adapter          = SeoMetaRegistry::get_active();
 		$multilingual         = MultilingualRegistry::get_active();
@@ -128,7 +125,6 @@ final class Page {
 						<?php
 						self::render_overview_tab(
 							$is_connected,
-							$crossposting_enabled,
 							$inventory_enabled,
 							$inventory_stats,
 							$seo_adapter,
@@ -138,7 +134,7 @@ final class Page {
 					</div>
 
 					<div id="forwp-seo-panel-settings" role="tabpanel" class="components-tab-panel__tab-content" aria-labelledby="forwp-seo-tab-settings" <?php echo self::TAB_SETTINGS !== $tab ? 'hidden' : ''; ?>>
-						<?php self::render_settings_tab( $crossposting_enabled, $inventory_enabled, $gsc_enabled ); ?>
+						<?php self::render_settings_tab( $inventory_enabled, $gsc_enabled ); ?>
 					</div>
 
 					<div id="forwp-seo-panel-positions" role="tabpanel" class="components-tab-panel__tab-content" aria-labelledby="forwp-seo-tab-positions" <?php echo self::TAB_POSITIONS !== $tab ? 'hidden' : ''; ?>>
@@ -194,7 +190,6 @@ final class Page {
 	 */
 	private static function render_overview_tab(
 		bool $is_connected,
-		bool $crossposting_enabled,
 		bool $inventory_enabled,
 		?array $inventory_stats,
 		$seo_adapter,
@@ -288,14 +283,6 @@ final class Page {
 					? (string) home_url( '/llms.txt' )
 					: __( 'Planned for a future release', '4wp-seo-helper' )
 			);
-			self::render_status_card(
-				__( 'Cross posting', '4wp-seo-helper' ),
-				__( 'Editor tools for social / syndication drafts.', '4wp-seo-helper' ),
-				Release::is_module_public( Release::MODULE_CROSSPOSTING ) ? ( $crossposting_enabled ? 'live' : 'off' ) : 'soon',
-				Release::is_module_public( Release::MODULE_CROSSPOSTING )
-					? ( $crossposting_enabled ? __( 'Enabled', '4wp-seo-helper' ) : __( 'Disabled', '4wp-seo-helper' ) )
-					: __( 'Planned for a future release', '4wp-seo-helper' )
-			);
 			?>
 		</div>
 		<?php
@@ -328,7 +315,7 @@ final class Page {
 		<?php
 	}
 
-	private static function render_settings_tab( bool $crossposting_enabled, bool $inventory_enabled, bool $gsc_enabled ): void {
+	private static function render_settings_tab( bool $inventory_enabled, bool $gsc_enabled ): void {
 		?>
 		<div class="forwp-seo-intro-card">
 			<h2 class="forwp-seo-intro-card__title"><?php esc_html_e( 'General settings', '4wp-seo-helper' ); ?></h2>
@@ -359,32 +346,6 @@ final class Page {
 						<span class="forwp-seo-admin-muted"><?php esc_html_e( 'Enable the webmaster panel: OAuth, property picker, URL inspection, and search metrics.', '4wp-seo-helper' ); ?></span>
 					</span>
 				</label>
-				<?php endif; ?>
-
-				<?php if ( Release::is_module_public( Release::MODULE_CROSSPOSTING ) ) : ?>
-				<label class="forwp-seo-toggle-row">
-					<input type="checkbox" name="forwp_seo_crossposting_enabled" value="1" <?php checked( $crossposting_enabled ); ?> />
-					<span>
-						<strong><?php esc_html_e( 'Cross posting', '4wp-seo-helper' ); ?></strong><br />
-						<span class="forwp-seo-admin-muted">
-							<?php esc_html_e( 'Platform list and the editor panel for posts imported from a 4WP Drive meta.json package.', '4wp-seo-helper' ); ?>
-							<?php if ( $crossposting_enabled ) : ?>
-								<a href="<?php echo esc_url( Platforms::admin_url() ); ?>"><?php esc_html_e( 'Manage platforms', '4wp-seo-helper' ); ?></a>
-							<?php endif; ?>
-						</span>
-					</span>
-				</label>
-				<p class="forwp-seo-toggle-row">
-					<label for="forwp-seo-crossposting-delay">
-						<strong><?php esc_html_e( 'Cross posting delay (hours)', '4wp-seo-helper' ); ?></strong><br />
-						<span class="forwp-seo-admin-muted"><?php esc_html_e( 'Time after the original is published before cross-posting. A package can override it with "republish.delay_hours" in meta.json.', '4wp-seo-helper' ); ?></span>
-					</label>
-					<input type="number" min="0" step="1" id="forwp-seo-crossposting-delay" name="forwp_seo_crossposting_delay_hours" value="<?php echo esc_attr( (string) CrossPostingModule::get_instance()->delay_hours() ); ?>" class="small-text" />
-					<label for="forwp-seo-crossposting-delay-minutes">
-						<?php esc_html_e( 'minutes', '4wp-seo-helper' ); ?>
-						<input type="number" min="0" max="59" step="1" id="forwp-seo-crossposting-delay-minutes" name="forwp_seo_crossposting_delay_minutes" value="<?php echo esc_attr( (string) CrossPostingModule::get_instance()->delay_minutes() ); ?>" class="small-text" />
-					</label>
-				</p>
 				<?php endif; ?>
 
 				<div class="forwp-seo-form-actions">
@@ -729,9 +690,8 @@ final class Page {
 
 	private static function render_coming_soon_modules_panel(): void {
 		$modules = [
-			Release::MODULE_TECHARTICLE  => __( 'TechArticle schema & blocks', '4wp-seo-helper' ),
-			Release::MODULE_LLMS         => __( 'LLMS.txt', '4wp-seo-helper' ),
-			Release::MODULE_CROSSPOSTING => __( 'Cross posting', '4wp-seo-helper' ),
+			Release::MODULE_TECHARTICLE => __( 'TechArticle schema & blocks', '4wp-seo-helper' ),
+			Release::MODULE_LLMS        => __( 'LLMS.txt', '4wp-seo-helper' ),
 		];
 
 		$upcoming = array_filter(
@@ -871,17 +831,6 @@ final class Page {
 		}
 
 		if ( ! empty( $_POST['forwp_seo_save_settings'] ) ) {
-			if ( Release::is_module_public( Release::MODULE_CROSSPOSTING ) ) {
-				$enabled = isset( $_POST['forwp_seo_crossposting_enabled'] ) ? '1' : '0';
-				update_option( CrossPostingModule::OPTION_ENABLED, $enabled );
-				if ( isset( $_POST['forwp_seo_crossposting_delay_hours'] ) ) {
-					update_option( CrossPostingModule::OPTION_DELAY_HOURS, max( 0, absint( wp_unslash( $_POST['forwp_seo_crossposting_delay_hours'] ) ) ) );
-				}
-				if ( isset( $_POST['forwp_seo_crossposting_delay_minutes'] ) ) {
-					update_option( CrossPostingModule::OPTION_DELAY_MINUTES, min( 59, max( 0, absint( wp_unslash( $_POST['forwp_seo_crossposting_delay_minutes'] ) ) ) ) );
-				}
-			}
-
 			if ( Release::is_module_public( Release::MODULE_INVENTORY_API ) ) {
 				$inventory_enabled = isset( $_POST['forwp_seo_inventory_enabled'] ) ? '1' : '0';
 				update_option( InventoryModule::OPTION_ENABLED, $inventory_enabled );

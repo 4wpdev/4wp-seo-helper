@@ -10,6 +10,10 @@ A plugin by **[4WP](https://4wp.dev/)** · Directory listing: [`readme.txt`](rea
 
 Developer notes: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**
 
+## Version 2.12.0
+
+- **Cross posting removed** — moved to [4WP Social](https://4wp.dev/) for good. Saved post data stays; copy it with `wp forwp-social migrate-seo`.
+
 ## Version 2.6.2
 
 - **Fix (Yoast SEO):** written SEO meta show on the page in staging / development too (Yoast saves indexables only in production; the rebuild now saves that post's indexable).
@@ -54,7 +58,6 @@ Developer notes: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**
 ## Features
 
 - **4WP Drive** — TechArticle Goal / Context / Steps / Common mistakes on import ([4WP Drive](https://wordpress.org/plugins/4wp-drive/))
-- **Cross posting** — platforms, publish delay, editor send + Telegram, publication log for Drive packages
 - **Trends** — Google Trends JSON, related-queries CSV, or time-series CSV (query + region snapshots)
 - **Positions** — Serper SERP checks vs Search Console property; snapshots; People also ask / related searches
 - **SEO Inventory** — filters, missing fields, CSV export, two-column Quick Edit
@@ -89,8 +92,6 @@ The plugin does not ship API keys or talk to a model until the site administrato
 | GSC | `forwp-seo-gsc` |
 | Trends | `forwp-seo-trends` |
 | Positions | `forwp-seo-positions` |
-| Cross posting | `forwp-seo-crosspost` |
-| Platforms | `edit-tags.php?taxonomy=forwp_platform` |
 | AI Assistant | `forwp-seo-ai` |
 | Settings | `forwp-seo-settings` |
 

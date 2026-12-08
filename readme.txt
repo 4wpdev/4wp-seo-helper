@@ -4,7 +4,7 @@ Tags: seo, inventory, yoast, search console, google
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.11.1
+Stable tag: 2.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,8 +22,6 @@ Version **2.3** adds **Trends**: import Google Trends JSON or CSV and match inte
 
 Version **2.4** adds **Positions**: track Google SERP rank for queries (via Serper) against your Search Console property, store dated snapshots, and collect People also ask / related searches.
 
-Version **2.5** adds **Cross posting** for packages imported from **4WP Drive** (`meta.json`): manage platforms, delay after the original post is published, share a Telegram list, send manually from the editor, and record publications (with live slug) from the Chrome extension.
-
 Version **2.6** adds **Abilities** (WordPress 6.9+ Abilities API): AI agents can list posts with missing or incomplete SEO meta, read and update SEO title / meta description / focus keyword by ID or slug, and search posts by title or focus keyword. Values are saved through the active SEO plugin adapter. Expose them to Claude and other MCP clients with [4WP MCP Connector](https://4wp.dev/) and the official MCP Adapter.
 
 Built for teams that use **Yoast SEO** or **All in One SEO** and need one place to audit SEO fields across posts, pages, and public custom post types.
@@ -39,7 +37,6 @@ A plugin by [4wp.dev](https://4wp.dev/). Overview and setup notes: [4WP SEO Help
 * **Search Console ops** — overview, insights, performance breakdowns, URL inspection, and background data sync
 * **Rank tracking** — Positions: query + country checks, SERP snapshots, People also ask / related searches
 * **Trends** — import Google Trends snapshots and see interest next to matching keyphrases
-* **Cross posting** — after a Drive package is published, schedule or send shares to Dev.to, daily.dev, Hashnode, Medium, X, and more; Telegram notify; status in the editor
 * **Indexing workflows** — refresh index status and request indexing from the inventory table or admin bar
 * **External sync** — REST API for Google Sheets or custom dashboards
 * **AI agents (MCP)** — Abilities API: audit, search, and edit SEO meta from Claude via 4WP MCP Connector
@@ -79,15 +76,6 @@ If the connected Google account does **not** have access to this site's Search C
 4. Click **Update** to fetch organic results (Top 10 / 20 / 30; extra pages only if your site is missing). Each check stores a dated JSON snapshot.
 5. Hover the SERP icon for titles; hover **Ask / Suggest** for People also ask and related searches collected from that query. The **Related** tab lists unique phrases with source query IDs.
 
-**Cross posting (4WP Drive packages)**
-
-1. Enable **Cross posting** under **4WP SEO → Settings** and set the default delay (hours) after the original is published.
-2. Open **4WP SEO → Platforms** and add the networks you use (Dev.to, daily.dev, Hashnode, Medium, X, etc.).
-3. Import a package from **4WP Drive** with `meta.json` / republish settings when you need per-package delay or platform overrides.
-4. After the WordPress post is published, the plugin schedules cross posts (or you send from the editor sidebar).
-5. Use **Send to Telegram** for the share list; record a live publication URL/slug from the Chrome extension when you post on a network.
-6. Open **4WP SEO → Cross posting** for the board / status overview.
-
 = Google Search Console features =
 
 * **OAuth connection** — per-site Client ID/Secret, connect/disconnect Google account (tokens only; credentials stay saved)
@@ -119,17 +107,9 @@ If the connected Google account does **not** have access to this site's Search C
 * Hover preview of organic titles; **Ask / Suggest** tooltip for People also ask and related searches
 * Related tab keeps unique phrases and an array of source query IDs when the same idea appears on several checks
 
-= Cross posting =
-
-* **4WP SEO → Platforms** — taxonomy of share targets (Dev.to, daily.dev, Hashnode, Medium, X, and custom)
-* **Delay** — hours (and optional minutes) after the original post is published before cross posting; `meta.json` republish settings can override
-* **Editor sidebar** — status per platform, manual send, Telegram notify for the share list
-* **Publication log** — URL and live slug recorded on the post (Chrome extension / REST); Cross posting board in wp-admin
-* Works with packages imported from **4WP Drive** (`meta.json`)
-
 = Modules =
 
-**Available in wp-admin:** SEO Inventory, Inventory REST API, Google Search Console, Trends, Positions, Cross posting, AI Assistant (when a WordPress AI connector is configured).
+**Available in wp-admin:** SEO Inventory, Inventory REST API, Google Search Console, Trends, Positions, AI Assistant (when a WordPress AI connector is configured).
 
 **Coming soon:** TechArticle schema and LLMS.txt (visible as badges in Settings until a future release).
 
@@ -231,7 +211,7 @@ Save a Serper key under **Settings → Position providers**. The Search Console 
 
 = What modules are coming soon? =
 
-TechArticle schema and blocks, LLMS.txt, and cross posting are in the codebase but hidden behind **Coming soon** badges until a future release.
+TechArticle schema and blocks and LLMS.txt are in the codebase but hidden behind **Coming soon** badges until a future release.
 
 = Does it depend on other 4WP plugins? =
 
@@ -279,6 +259,12 @@ When an administrator configures a connector under **Settings → Connectors** a
 5. GSC data sync, inventory Search Console metrics, and indexing actions
 
 == Changelog ==
+
+= 2.12.0 =
+* **Cross posting removed.** It now lives only in the 4WP Social plugin: platforms, publish delay, editor panel, Telegram notify, publication log and the `forwp-seo/v1/crosspost*` REST routes are gone from this plugin. Data already saved on posts stays in the database; 4WP Social copies it with `wp forwp-social migrate-seo`.
+
+= 2.11.2 =
+* Google Status: the dates it fills in now use the same 08.12.2026 14:16 format as the rest of the table.
 
 = 2.11.1 =
 * **No more alerts** after Index actions: Index requested and Last crawl are split by engine like the Index column. After Bing → Submit or IndexNow → Ping all the send date appears in its row (✗ with the reason on hover if it failed); Bing → Status fills the Bing crawl date. A Bing URL that was sent but not crawled yet shows an orange "waiting for the crawl" icon.
