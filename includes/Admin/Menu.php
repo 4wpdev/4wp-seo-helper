@@ -691,6 +691,8 @@ final class Menu {
 						'requestIndex' => __( 'Request indexing', '4wp-seo-helper' ),
 						'refreshing'   => __( 'Refreshing…', '4wp-seo-helper' ),
 						'requesting'   => __( 'Opening GSC…', '4wp-seo-helper' ),
+						'submitApi'    => __( 'Request via API', '4wp-seo-helper' ),
+						'submitting'   => __( 'Sending…', '4wp-seo-helper' ),
 						'inspectError' => __( 'Inspect error', '4wp-seo-helper' ),
 						'notInspected' => __( 'Not inspected yet', '4wp-seo-helper' ),
 						'error'        => __( 'Search Console action failed.', '4wp-seo-helper' ),

@@ -1185,6 +1185,17 @@ final class InventoryListTable extends \WP_List_Table {
 			);
 		}
 
+		if ( ! $is_term && ! empty( \Forwp\SeoHelper\IndexSubmit\Module::providers() ) ) {
+			$last = \Forwp\SeoHelper\IndexSubmit\Module::last_result_text( $object_id );
+			$html .= sprintf(
+				'<button type="button" class="button button-small forwp-seo-index-submit" data-post-id="%1$d"%2$s title="%3$s">%4$s</button>',
+				$object_id,
+				$disabled,
+				esc_attr( '' !== $last ? $last : __( 'Send this URL to Google and Bing by API (Index submit settings)', '4wp-seo-helper' ) ),
+				esc_html__( 'Request via API', '4wp-seo-helper' )
+			);
+		}
+
 		$html .= '</div>';
 
 		return $html;

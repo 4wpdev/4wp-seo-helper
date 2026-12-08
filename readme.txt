@@ -4,7 +4,7 @@ Tags: seo, inventory, yoast, search console, google
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.9.0
+Stable tag: 2.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,6 +279,13 @@ When an administrator configures a connector under **Settings → Connectors** a
 5. GSC data sync, inventory Search Console metrics, and indexing actions
 
 == Changelog ==
+
+= 2.10.0 =
+* **Index submit** (4WP SEO → Index submit): send URLs to Google (Indexing API, with the Search Console OAuth account) and Bing (Bing Webmaster URL Submission API — Bing only, not IndexNow; covers Yahoo, DuckDuckGo and ChatGPT search).
+* "Request via API" button in SEO Inventory next to Refresh status / Request indexing; last result per provider in the button tooltip.
+* Automatic sending of published and updated posts through an hourly queue (skips noindex, password-protected and excluded post types).
+* Daily limit per provider with today's counter: default 30, at most 75% of the provider quota (Google 200 → 150; Bing quota read from its API).
+* Production environment only (filter `forwp_seo_index_submit_allowed`). Reconnect Google once to grant the `indexing` scope.
 
 = 2.9.0 =
 * **Single Video Page** (module `video`, enable with `forwp_seo_public_modules`): one JSON-LD graph for video posts of 4WP Social — the VideoObject joins the Yoast graph (WebPage `video` → `#video`, `isPartOf` → series `#series`, publisher → Organization); the 4WP Social standalone script is switched off on those pages.

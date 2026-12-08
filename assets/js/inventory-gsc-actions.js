@@ -228,6 +228,24 @@
 			} );
 	}
 
+	function handleSubmitApi( row, button ) {
+		setRowBusy( row, true );
+		setButtonLabel( button, cfg.i18n.submitting );
+
+		apiRequest( 'index-submit', 'POST', { post_id: parseInt( button.getAttribute( 'data-post-id' ), 10 ) } )
+			.then( function ( response ) {
+				button.title = response.message || '';
+				window.alert( response.message || cfg.i18n.error );
+			} )
+			.catch( function ( err ) {
+				window.alert( err.message || cfg.i18n.error );
+			} )
+			.finally( function () {
+				setRowBusy( row, false );
+				setButtonLabel( button, cfg.i18n.submitApi );
+			} );
+	}
+
 	document.addEventListener( 'click', function ( event ) {
 		var target = event.target;
 		while ( target && target.nodeType !== 1 ) {
@@ -239,11 +257,12 @@
 
 		var refreshBtn = target.closest( '.forwp-seo-gsc-refresh' );
 		var requestBtn = target.closest( '.forwp-seo-gsc-request-index' );
-		if ( ! refreshBtn && ! requestBtn ) {
+		var submitBtn = target.closest( '.forwp-seo-index-submit' );
+		if ( ! refreshBtn && ! requestBtn && ! submitBtn ) {
 			return;
 		}
 
-		var button = refreshBtn || requestBtn;
+		var button = refreshBtn || requestBtn || submitBtn;
 		if ( button.disabled || button.getAttribute( 'aria-disabled' ) === 'true' ) {
 			return;
 		}
@@ -252,6 +271,11 @@
 
 		var row = button.closest( 'tr.forwp-seo-inventory-row' );
 		if ( ! row ) {
+			return;
+		}
+
+		if ( submitBtn ) {
+			handleSubmitApi( row, submitBtn );
 			return;
 		}
 

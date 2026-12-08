@@ -1,0 +1,303 @@
+<?php
+/**
+ * Index submit: send URLs to Google (Indexing API) and Bing (URL Submission API).
+ *
+ * Manual: "Request via API" in SEO Inventory → REST forwp-seo/v1/index-submit.
+ * Automatic: a published or updated public post is queued; an hourly cron sends the
+ * queue within each provider's daily limit (Quota). Only on the production environment.
+ */
+
+namespace Forwp\SeoHelper\IndexSubmit;
+
+use Forwp\SeoHelper\Inventory\ExcludedPostTypes;
+use WP_Post;
+use WP_REST_Request;
+use WP_REST_Response;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Module {
+	public const META_LOG  = '_forwp_seo_index_submit';
+	public const CRON_HOOK = 'forwp_seo_index_submit_queue';
+
+	private const OPTION_QUEUE = 'forwp_seo_index_submit_queue';
+	private const QUEUE_MAX    = 500;
+
+	private static $instance = null;
+
+	public static function get_instance(): self {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	private function __construct() {
+		Settings::get_instance();
+
+		add_action( 'rest_api_init', [ $this, 'register_rest_routes' ] );
+		add_action( 'transition_post_status', [ $this, 'on_transition' ], 20, 3 );
+		add_action( 'post_updated', [ $this, 'on_updated' ], 20, 3 );
+		add_action( self::CRON_HOOK, [ $this, 'process_queue' ] );
+		add_action( 'init', [ $this, 'schedule' ] );
+	}
+
+	/** Providers switched on in settings. */
+	public static function providers(): array {
+		$out = [];
+		foreach ( [ Settings::PROVIDER_GOOGLE, Settings::PROVIDER_BING ] as $provider ) {
+			if ( '1' === (string) get_option( Settings::enabled_option( $provider ), '0' ) ) {
+				$out[] = $provider;
+			}
+		}
+		return $out;
+	}
+
+	public static function is_production(): bool {
+		/**
+		 * Whether URLs may be sent from this site (default: production environment only).
+		 *
+		 * @param bool $allowed Allowed.
+		 */
+		return (bool) apply_filters( 'forwp_seo_index_submit_allowed', 'production' === wp_get_environment_type() );
+	}
+
+	/**
+	 * Send one URL to the given providers within today's limits.
+	 *
+	 * @param list<string> $providers Provider slugs.
+	 * @return array<string, array{ok: bool, message: string}>
+	 */
+	public function submit( string $url, array $providers, int $post_id = 0, string $source = 'manual' ): array {
+		$results = [];
+
+		foreach ( $providers as $provider ) {
+			if ( ! self::is_production() ) {
+				$results[ $provider ] = [
+					'ok'      => false,
+					'message' => __( 'Not sent: this is not the production site.', '4wp-seo-helper' ),
+				];
+				continue;
+			}
+			if ( Quota::remaining( $provider ) < 1 ) {
+				$results[ $provider ] = [
+					'ok'      => false,
+					/* translators: %d: daily limit */
+					'message' => sprintf( __( 'Daily limit reached (%d).', '4wp-seo-helper' ), Quota::limit( $provider ) ),
+				];
+				continue;
+			}
+
+			$result = Settings::PROVIDER_GOOGLE === $provider ? Google::submit( $url ) : Bing::submit( $url );
+			if ( $result['ok'] ) {
+				Quota::add( $provider );
+			}
+			$results[ $provider ] = $result;
+		}
+
+		if ( $post_id > 0 ) {
+			$log = get_post_meta( $post_id, self::META_LOG, true );
+			$log = is_array( $log ) ? $log : [];
+			foreach ( $results as $provider => $result ) {
+				$log[ $provider ] = [
+					'at'      => time(),
+					'ok'      => $result['ok'],
+					'message' => $result['message'],
+					'source'  => $source,
+				];
+			}
+			update_post_meta( $post_id, self::META_LOG, $log );
+		}
+
+		return $results;
+	}
+
+	/* ---------- Automatic: queue on publish / update ---------- */
+
+	public function on_transition( string $new_status, string $old_status, $post ): void {
+		if ( 'publish' === $new_status && 'publish' !== $old_status && $post instanceof WP_Post ) {
+			$this->maybe_queue( $post );
+		}
+	}
+
+	public function on_updated( int $post_id, $after, $before ): void {
+		if ( $after instanceof WP_Post && $before instanceof WP_Post && 'publish' === $after->post_status && 'publish' === $before->post_status
+			&& ( $after->post_content !== $before->post_content || $after->post_title !== $before->post_title ) ) {
+			$this->maybe_queue( $after );
+		}
+	}
+
+	private function maybe_queue( WP_Post $post ): void {
+		if ( wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) || ! $this->is_indexable( $post ) ) {
+			return;
+		}
+
+		$auto = array_filter(
+			self::providers(),
+			static function ( string $provider ): bool {
+				return '1' === (string) get_option( Settings::auto_option( $provider ), '0' );
+			}
+		);
+		if ( empty( $auto ) ) {
+			return;
+		}
+
+		$queue = self::queue();
+		unset( $queue[ $post->ID ] );
+		$queue[ $post->ID ] = array_values( $auto );
+		update_option( self::OPTION_QUEUE, array_slice( $queue, -self::QUEUE_MAX, null, true ), false );
+	}
+
+	private function is_indexable( WP_Post $post ): bool {
+		if ( ! is_post_type_viewable( $post->post_type ) || '' !== $post->post_password ) {
+			return false;
+		}
+		if ( class_exists( ExcludedPostTypes::class ) && in_array( $post->post_type, ExcludedPostTypes::get(), true ) ) {
+			return false;
+		}
+		// Yoast "noindex" on this post.
+		return '1' !== (string) get_post_meta( $post->ID, '_yoast_wpseo_meta-robots-noindex', true );
+	}
+
+	/**
+	 * @return array<int, list<string>>
+	 */
+	public static function queue(): array {
+		$queue = get_option( self::OPTION_QUEUE, [] );
+		return is_array( $queue ) ? $queue : [];
+	}
+
+	public function schedule(): void {
+		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 300, 'hourly', self::CRON_HOOK );
+		}
+	}
+
+	public function process_queue(): void {
+		if ( ! self::is_production() ) {
+			return;
+		}
+
+		$queue = self::queue();
+		foreach ( $queue as $post_id => $providers ) {
+			$post = get_post( (int) $post_id );
+			if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || ! $this->is_indexable( $post ) ) {
+				unset( $queue[ $post_id ] );
+				continue;
+			}
+
+			$todo = array_values(
+				array_filter(
+					(array) $providers,
+					static function ( string $provider ): bool {
+						return Quota::remaining( $provider ) > 0;
+					}
+				)
+			);
+			if ( empty( $todo ) ) {
+				continue; // Limits used up for today: stays in the queue for tomorrow.
+			}
+
+			$this->submit( (string) get_permalink( $post ), $todo, (int) $post_id, 'auto' );
+			// Sent or answered with an error (logged on the post) — done; out of quota today — try tomorrow.
+			$left = array_values( array_diff( (array) $providers, $todo ) );
+
+			if ( empty( $left ) ) {
+				unset( $queue[ $post_id ] );
+			} else {
+				$queue[ $post_id ] = $left;
+			}
+		}
+
+		update_option( self::OPTION_QUEUE, $queue, false );
+	}
+
+	/* ---------- Manual: REST for the SEO Inventory button ---------- */
+
+	public function register_rest_routes(): void {
+		register_rest_route(
+			'forwp-seo/v1',
+			'/index-submit',
+			[
+				'methods'             => 'POST',
+				'callback'            => [ $this, 'handle_submit' ],
+				'permission_callback' => static function (): bool {
+					return current_user_can( 'manage_options' );
+				},
+				'args'                => [
+					'post_id' => [
+						'type'     => 'integer',
+						'required' => true,
+					],
+				],
+			]
+		);
+	}
+
+	public function handle_submit( WP_REST_Request $request ): WP_REST_Response {
+		$post = get_post( (int) $request->get_param( 'post_id' ) );
+		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status ) {
+			return new WP_REST_Response(
+				[
+					'ok'      => false,
+					'message' => __( 'Only published posts can be sent.', '4wp-seo-helper' ),
+				],
+				400
+			);
+		}
+
+		$providers = self::providers();
+		if ( empty( $providers ) ) {
+			return new WP_REST_Response(
+				[
+					'ok'      => false,
+					'message' => __( 'Turn on Google or Bing in 4WP SEO → Index submit.', '4wp-seo-helper' ),
+				]
+			);
+		}
+
+		$results  = $this->submit( (string) get_permalink( $post ), $providers, (int) $post->ID, 'manual' );
+		$messages = [];
+		foreach ( $results as $provider => $result ) {
+			$messages[] = ( $result['ok'] ? '✓ ' : '✗ ' ) . $result['message'];
+		}
+
+		return new WP_REST_Response(
+			[
+				'ok'       => in_array( true, wp_list_pluck( $results, 'ok' ), true ),
+				'results'  => $results,
+				'message'  => implode( ' ', $messages ),
+				'quota'    => self::quota_summary(),
+			]
+		);
+	}
+
+	/**
+	 * @return array<string, array{used: int, limit: int}>
+	 */
+	public static function quota_summary(): array {
+		$out = [];
+		foreach ( self::providers() as $provider ) {
+			$out[ $provider ] = [
+				'used'  => Quota::used( $provider ),
+				'limit' => Quota::limit( $provider ),
+			];
+		}
+		return $out;
+	}
+
+	/** Short text for the Inventory button title: last result per provider. */
+	public static function last_result_text( int $post_id ): string {
+		$log = get_post_meta( $post_id, self::META_LOG, true );
+		if ( ! is_array( $log ) || empty( $log ) ) {
+			return '';
+		}
+		$parts = [];
+		foreach ( $log as $provider => $row ) {
+			$parts[] = ucfirst( (string) $provider ) . ': ' . ( ! empty( $row['ok'] ) ? '✓' : '✗' ) . ' ' . wp_date( 'd.m H:i', (int) ( $row['at'] ?? 0 ) ) . ( empty( $row['ok'] ) ? ' — ' . (string) ( $row['message'] ?? '' ) : '' );
+		}
+		return implode( "\n", $parts );
+	}
+}

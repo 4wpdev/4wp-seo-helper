@@ -53,6 +53,7 @@ final class Extension {
 		ExternalEntities::get_instance();
 		TechArticleWrappers::get_instance();
 		\Forwp\SeoHelper\Video\Module::get_instance();
+		\Forwp\SeoHelper\IndexSubmit\Module::get_instance();
 		DriveCapabilities::init();
 		Generator::get_instance();
 		CrossPostingModule::get_instance();
