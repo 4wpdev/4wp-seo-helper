@@ -1,8 +1,8 @@
 <?php
 /**
- * Index submit: send URLs to Google (Indexing API) and Bing (URL Submission API).
+ * Index submit: send URLs to Google (Indexing API), Bing (URL Submission API) and IndexNow.
  *
- * Manual: "Request via API" in SEO Inventory → REST forwp-seo/v1/index-submit.
+ * Manual: one button per provider in SEO Inventory → REST forwp-seo/v1/index-submit.
  * Automatic: a published or updated public post is queued; an hourly cron sends the
  * queue within each provider's daily limit (Quota). Only on the production environment.
  */
@@ -20,6 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Module {
 	public const META_LOG  = '_forwp_seo_index_submit';
+	public const META_BING = '_forwp_seo_bing_url_info';
 	public const CRON_HOOK = 'forwp_seo_index_submit_queue';
 
 	private const OPTION_QUEUE = 'forwp_seo_index_submit_queue';
@@ -42,13 +43,23 @@ final class Module {
 		add_action( 'post_updated', [ $this, 'on_updated' ], 20, 3 );
 		add_action( self::CRON_HOOK, [ $this, 'process_queue' ] );
 		add_action( 'init', [ $this, 'schedule' ] );
+		add_action( 'init', [ IndexNow::class, 'maybe_serve_key' ], 0 );
+	}
+
+	/** @return list<string> */
+	public static function all_providers(): array {
+		return [ Settings::PROVIDER_GOOGLE, Settings::PROVIDER_BING, Settings::PROVIDER_INDEXNOW ];
+	}
+
+	public static function is_enabled( string $provider ): bool {
+		return '1' === (string) get_option( Settings::enabled_option( $provider ), '0' );
 	}
 
 	/** Providers switched on in settings. */
 	public static function providers(): array {
 		$out = [];
-		foreach ( [ Settings::PROVIDER_GOOGLE, Settings::PROVIDER_BING ] as $provider ) {
-			if ( '1' === (string) get_option( Settings::enabled_option( $provider ), '0' ) ) {
+		foreach ( self::all_providers() as $provider ) {
+			if ( self::is_enabled( $provider ) ) {
 				$out[] = $provider;
 			}
 		}
@@ -90,7 +101,13 @@ final class Module {
 				continue;
 			}
 
-			$result = Settings::PROVIDER_GOOGLE === $provider ? Google::submit( $url ) : Bing::submit( $url );
+			if ( Settings::PROVIDER_GOOGLE === $provider ) {
+				$result = Google::submit( $url );
+			} elseif ( Settings::PROVIDER_BING === $provider ) {
+				$result = Bing::submit( $url );
+			} else {
+				$result = IndexNow::submit( $url );
+			}
 			if ( $result['ok'] ) {
 				Quota::add( $provider );
 			}
@@ -227,12 +244,117 @@ final class Module {
 					return current_user_can( 'manage_options' );
 				},
 				'args'                => [
+					'post_id'  => [
+						'type'     => 'integer',
+						'required' => true,
+					],
+					'provider' => [
+						'type'     => 'string',
+						'required' => false,
+						'enum'     => self::all_providers(),
+					],
+				],
+			]
+		);
+
+		register_rest_route(
+			'forwp-seo/v1',
+			'/index-submit/bing-status',
+			[
+				'methods'             => 'POST',
+				'callback'            => [ $this, 'handle_bing_status' ],
+				'permission_callback' => static function (): bool {
+					return current_user_can( 'manage_options' );
+				},
+				'args'                => [
 					'post_id' => [
 						'type'     => 'integer',
 						'required' => true,
 					],
 				],
 			]
+		);
+	}
+
+	public function handle_bing_status( WP_REST_Request $request ): WP_REST_Response {
+		$post_id = (int) $request->get_param( 'post_id' );
+		$post    = get_post( $post_id );
+		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || ! Bing::is_ready() ) {
+			return new WP_REST_Response( [ 'ok' => false, 'html' => self::bing_marker_html( $post_id ) ] );
+		}
+
+		$info = Bing::url_info( (string) get_permalink( $post ) );
+		if ( $info['ok'] ) {
+			update_post_meta(
+				$post_id,
+				self::META_BING,
+				[
+					'crawled'    => (int) $info['crawled'],
+					'discovered' => (int) $info['discovered'],
+					'http'       => (int) $info['http'],
+					'checked'    => time(),
+				]
+			);
+		}
+
+		return new WP_REST_Response(
+			[
+				'ok'      => $info['ok'],
+				'message' => $info['message'],
+				'html'    => self::bing_marker_html( $post_id ),
+			]
+		);
+	}
+
+	/**
+	 * Bing icon for the Inventory Index column, read from the Bing API answer (GetUrlInfo):
+	 * green = crawled with HTTP 200, red = crawled with an error status, grey = not crawled / not checked.
+	 */
+	public static function bing_marker_html( int $post_id ): string {
+		$info = $post_id > 0 ? get_post_meta( $post_id, self::META_BING, true ) : '';
+		$tone = 'na';
+		if ( $post_id < 1 ) {
+			$title = __( 'Bing: posts only', '4wp-seo-helper' );
+		} elseif ( ! Bing::is_ready() ) {
+			$title = __( 'Bing: add the API key in 4WP SEO → Index submit', '4wp-seo-helper' );
+		} elseif ( ! is_array( $info ) ) {
+			$title = __( 'Bing: not checked yet (Bing → Status)', '4wp-seo-helper' );
+		} elseif ( empty( $info['crawled'] ) ) {
+			$title = __( 'Bing: not crawled yet — not in the Bing index', '4wp-seo-helper' );
+		} else {
+			$tone  = 200 === (int) $info['http'] ? 'good' : 'bad';
+			$title = sprintf(
+				/* translators: 1: crawl date, 2: HTTP status */
+				__( 'Bing: crawled %1$s, HTTP %2$d — can be in the index (Bing API has no index verdict)', '4wp-seo-helper' ),
+				wp_date( 'd.m.Y', (int) $info['crawled'] ),
+				(int) $info['http']
+			);
+		}
+		if ( is_array( $info ) && ! empty( $info['checked'] ) ) {
+			/* translators: %s: date and time */
+			$title .= ' · ' . sprintf( __( 'checked %s', '4wp-seo-helper' ), wp_date( 'd.m H:i', (int) $info['checked'] ) );
+		}
+
+		return self::engine_icon( 'forwp-seo-bing-marker', $tone, $title );
+	}
+
+	/** IndexNow icon: coming soon — which bots came after the ping, read from the server logs. */
+	public static function indexnow_marker_html(): string {
+		return self::engine_icon( 'forwp-seo-indexnow-marker', 'soon', __( 'IndexNow: coming soon — which search bots came after the ping (from the server logs)', '4wp-seo-helper' ) );
+	}
+
+	private static function engine_icon( string $class, string $tone, string $title ): string {
+		$icons = [
+			'good' => 'dashicons-yes-alt',
+			'bad'  => 'dashicons-dismiss',
+			'soon' => 'dashicons-clock',
+		];
+		return sprintf(
+			'<span class="forwp-seo-index-icon forwp-seo-index-icon--%1$s %2$s" title="%3$s" aria-label="%3$s"><span class="dashicons %4$s" aria-hidden="true"></span></span>',
+			esc_attr( 'soon' === $tone ? 'na' : $tone ),
+			esc_attr( $class ),
+			esc_attr( $title ),
+			esc_attr( $icons[ $tone ] ?? 'dashicons-minus' )
 		);
 	}
 
@@ -248,12 +370,13 @@ final class Module {
 			);
 		}
 
-		$providers = self::providers();
+		$only      = (string) $request->get_param( 'provider' );
+		$providers = '' !== $only ? array_values( array_intersect( [ $only ], self::providers() ) ) : self::providers();
 		if ( empty( $providers ) ) {
 			return new WP_REST_Response(
 				[
 					'ok'      => false,
-					'message' => __( 'Turn on Google or Bing in 4WP SEO → Index submit.', '4wp-seo-helper' ),
+					'message' => __( 'Turn this provider on in 4WP SEO → Index submit.', '4wp-seo-helper' ),
 				]
 			);
 		}
@@ -270,6 +393,7 @@ final class Module {
 				'results'  => $results,
 				'message'  => implode( ' ', $messages ),
 				'quota'    => self::quota_summary(),
+				'titles'   => self::button_titles( (int) $post->ID ),
 			]
 		);
 	}
@@ -288,16 +412,47 @@ final class Module {
 		return $out;
 	}
 
-	/** Short text for the Inventory button title: last result per provider. */
-	public static function last_result_text( int $post_id ): string {
+	/** Short text for the Inventory button title: last result per provider (or one provider). */
+	public static function last_result_text( int $post_id, string $only = '' ): string {
 		$log = get_post_meta( $post_id, self::META_LOG, true );
 		if ( ! is_array( $log ) || empty( $log ) ) {
 			return '';
 		}
 		$parts = [];
 		foreach ( $log as $provider => $row ) {
-			$parts[] = ucfirst( (string) $provider ) . ': ' . ( ! empty( $row['ok'] ) ? '✓' : '✗' ) . ' ' . wp_date( 'd.m H:i', (int) ( $row['at'] ?? 0 ) ) . ( empty( $row['ok'] ) ? ' — ' . (string) ( $row['message'] ?? '' ) : '' );
+			if ( '' !== $only && $only !== $provider ) {
+				continue;
+			}
+			$parts[] = self::provider_label( (string) $provider ) . ': ' . ( ! empty( $row['ok'] ) ? '✓' : '✗' ) . ' ' . wp_date( 'd.m H:i', (int) ( $row['at'] ?? 0 ) ) . ( empty( $row['ok'] ) ? ' — ' . (string) ( $row['message'] ?? '' ) : '' );
 		}
 		return implode( "\n", $parts );
+	}
+
+	public static function provider_label( string $provider ): string {
+		$labels = [
+			Settings::PROVIDER_GOOGLE   => 'Google API',
+			Settings::PROVIDER_BING     => 'Bing',
+			Settings::PROVIDER_INDEXNOW => 'IndexNow',
+		];
+		return $labels[ $provider ] ?? ucfirst( $provider );
+	}
+
+	/**
+	 * Tooltip per send button: what it does + last result.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function button_titles( int $post_id ): array {
+		$base = [
+			Settings::PROVIDER_GOOGLE   => __( 'Send to Google Indexing API', '4wp-seo-helper' ),
+			Settings::PROVIDER_BING     => __( 'Send to Bing (URL Submission API)', '4wp-seo-helper' ),
+			Settings::PROVIDER_INDEXNOW => __( 'Ping IndexNow: Bing, Yandex, Seznam, Naver and other engines of the protocol (not Google)', '4wp-seo-helper' ),
+		];
+		$out = [];
+		foreach ( $base as $provider => $text ) {
+			$last             = self::last_result_text( $post_id, $provider );
+			$out[ $provider ] = $text . ( '' !== $last ? "\n" . __( 'Last:', '4wp-seo-helper' ) . ' ' . $last : '' );
+		}
+		return $out;
 	}
 }

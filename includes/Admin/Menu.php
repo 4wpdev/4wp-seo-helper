@@ -687,11 +687,8 @@ final class Menu {
 					'restRoot' => rest_url( 'forwp-seo/v1/' ),
 					'nonce'    => wp_create_nonce( 'wp_rest' ),
 					'i18n'     => [
-						'refresh'      => __( 'Refresh status', '4wp-seo-helper' ),
-						'requestIndex' => __( 'Request indexing', '4wp-seo-helper' ),
-						'refreshing'   => __( 'Refreshing…', '4wp-seo-helper' ),
-						'requesting'   => __( 'Opening GSC…', '4wp-seo-helper' ),
-						'submitApi'    => __( 'Request via API', '4wp-seo-helper' ),
+						'refreshing'   => __( 'Checking…', '4wp-seo-helper' ),
+						'requesting'   => __( 'Opening…', '4wp-seo-helper' ),
 						'submitting'   => __( 'Sending…', '4wp-seo-helper' ),
 						'inspectError' => __( 'Inspect error', '4wp-seo-helper' ),
 						'notInspected' => __( 'Not inspected yet', '4wp-seo-helper' ),

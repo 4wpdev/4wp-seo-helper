@@ -1092,6 +1092,21 @@ final class InventoryListTable extends \WP_List_Table {
 	 * @param array<string, mixed> $item
 	 */
 	private function render_gsc_index_status_cell( array $item ): string {
+		$is_term = 'term' === ( $item['object_kind'] ?? '' );
+		$post_id = $is_term ? 0 : (int) ( $item['post_id'] ?? 0 );
+
+		// One slot per engine, in line with the groups of the "Index actions" column.
+		return '<div class="forwp-seo-index-stack">'
+			. '<div class="forwp-seo-index-slot forwp-seo-index-slot--google">' . $this->render_gsc_index_status_google( $item ) . '</div>'
+			. '<div class="forwp-seo-index-slot forwp-seo-index-slot--bing">' . \Forwp\SeoHelper\IndexSubmit\Module::bing_marker_html( $post_id ) . '</div>'
+			. '<div class="forwp-seo-index-slot forwp-seo-index-slot--indexnow">' . \Forwp\SeoHelper\IndexSubmit\Module::indexnow_marker_html() . '</div>'
+			. '</div>';
+	}
+
+	/**
+	 * @param array<string, mixed> $item
+	 */
+	private function render_gsc_index_status_google( array $item ): string {
 		$coverage = (string) ( $item['gsc_coverage'] ?? '' );
 		$verdict  = (string) ( $item['gsc_verdict'] ?? '' );
 		$error    = (string) ( $item['gsc_inspect_error'] ?? '' );
@@ -1160,41 +1175,65 @@ final class InventoryListTable extends \WP_List_Table {
 		$is_term   = 'term' === ( $item['object_kind'] ?? '' );
 		$object_id = $is_term ? (int) ( $item['term_id'] ?? 0 ) : (int) ( $item['post_id'] ?? 0 );
 		$published = $is_term || 'publish' === (string) ( $item['status'] ?? '' );
-		$ready     = $gsc->is_connected() && '' !== GscAdmin::get_site_property();
-		$disabled  = ( $published && $object_id > 0 ) ? '' : ' disabled aria-disabled="true"';
+		$usable    = $published && $object_id > 0;
+		$gsc_ready = $gsc->is_connected() && '' !== GscAdmin::get_site_property();
 		$id_attr   = $is_term ? 'data-term-id' : 'data-post-id';
+		$off_terms = __( 'Posts only', '4wp-seo-helper' );
+		$settings  = __( 'Turn on in 4WP SEO → Index submit', '4wp-seo-helper' );
+		$titles    = $is_term ? [] : \Forwp\SeoHelper\IndexSubmit\Module::button_titles( $object_id );
 
-		$html = sprintf(
-			'<div class="forwp-seo-gsc-actions">' .
-			'<button type="button" class="button button-small forwp-seo-gsc-refresh" %1$s="%2$d"%3$s title="%4$s">%5$s</button>',
-			esc_attr( $id_attr ),
-			$object_id,
-			$disabled,
-			esc_attr__( 'Fetch latest index status from Google Search Console', '4wp-seo-helper' ),
-			esc_html__( 'Refresh status', '4wp-seo-helper' )
-		);
-
-		if ( $ready ) {
-			$html .= sprintf(
-				'<button type="button" class="button button-small forwp-seo-gsc-request-index" %1$s="%2$d"%3$s title="%5$s">%4$s</button>',
+		$button = static function ( string $class, string $label, string $title, bool $enabled, string $extra = '' ) use ( $id_attr, $object_id ): string {
+			return sprintf(
+				'<button type="button" class="button button-small %1$s" %2$s="%3$d"%4$s%5$s title="%6$s" data-label="%7$s">%7$s</button>',
+				esc_attr( $class ),
 				esc_attr( $id_attr ),
 				$object_id,
-				$disabled,
-				esc_html__( 'Request indexing', '4wp-seo-helper' ),
-				esc_attr__( 'Open Search Console to request indexing for this URL', '4wp-seo-helper' )
+				$extra,
+				$enabled ? '' : ' disabled aria-disabled="true"',
+				esc_attr( $title ),
+				esc_html( $label )
 			);
-		}
+		};
 
-		if ( ! $is_term && ! empty( \Forwp\SeoHelper\IndexSubmit\Module::providers() ) ) {
-			$last = \Forwp\SeoHelper\IndexSubmit\Module::last_result_text( $object_id );
-			$html .= sprintf(
-				'<button type="button" class="button button-small forwp-seo-index-submit" data-post-id="%1$d"%2$s title="%3$s">%4$s</button>',
-				$object_id,
-				$disabled,
-				esc_attr( '' !== $last ? $last : __( 'Send this URL to Google and Bing by API (Index submit settings)', '4wp-seo-helper' ) ),
-				esc_html__( 'Request via API', '4wp-seo-helper' )
-			);
-		}
+		$provider_button = function ( string $provider, string $label ) use ( $button, $is_term, $usable, $off_terms, $settings, $titles ): string {
+			$on = \Forwp\SeoHelper\IndexSubmit\Module::is_enabled( $provider );
+			if ( $is_term ) {
+				$title = $off_terms;
+			} elseif ( ! $on ) {
+				$title = $settings;
+			} else {
+				$title = (string) ( $titles[ $provider ] ?? '' );
+			}
+			return $button( 'forwp-seo-index-submit', $label, $title, $usable && $on && ! $is_term, ' data-provider="' . esc_attr( $provider ) . '"' );
+		};
+
+		$bing_key = \Forwp\SeoHelper\IndexSubmit\Bing::is_ready();
+
+		$html  = '<div class="forwp-seo-gsc-actions">';
+		$html .= '<div class="forwp-seo-index-group"><span class="forwp-seo-index-group__name">Google</span><div class="forwp-seo-index-group__buttons">';
+		$html .= $button( 'forwp-seo-gsc-refresh', __( 'Status', '4wp-seo-helper' ), __( 'Check index status in Google Search Console (URL Inspection)', '4wp-seo-helper' ), $usable );
+		$html .= $button(
+			'forwp-seo-gsc-request-index',
+			__( 'Console', '4wp-seo-helper' ),
+			$gsc_ready ? __( 'Open Search Console to request indexing for this URL', '4wp-seo-helper' ) : __( 'Connect Google Search Console first', '4wp-seo-helper' ),
+			$usable && $gsc_ready
+		);
+		$html .= $provider_button( \Forwp\SeoHelper\IndexSubmit\Settings::PROVIDER_GOOGLE, __( 'API', '4wp-seo-helper' ) );
+		$html .= '</div></div>';
+
+		$html .= '<div class="forwp-seo-index-group"><span class="forwp-seo-index-group__name">Bing</span><div class="forwp-seo-index-group__buttons">';
+		$html .= $button(
+			'forwp-seo-bing-status',
+			__( 'Status', '4wp-seo-helper' ),
+			$is_term ? $off_terms : ( $bing_key ? __( 'Check crawl status in Bing Webmaster Tools', '4wp-seo-helper' ) : __( 'Add the Bing API key in 4WP SEO → Index submit', '4wp-seo-helper' ) ),
+			$usable && $bing_key && ! $is_term
+		);
+		$html .= $provider_button( \Forwp\SeoHelper\IndexSubmit\Settings::PROVIDER_BING, __( 'Submit', '4wp-seo-helper' ) );
+		$html .= '</div></div>';
+
+		$html .= '<div class="forwp-seo-index-group"><span class="forwp-seo-index-group__name">IndexNow</span><div class="forwp-seo-index-group__buttons">';
+		$html .= $provider_button( \Forwp\SeoHelper\IndexSubmit\Settings::PROVIDER_INDEXNOW, __( 'Ping all', '4wp-seo-helper' ) );
+		$html .= '</div></div>';
 
 		$html .= '</div>';
 

@@ -102,6 +102,49 @@ final class Bing {
 		return $result;
 	}
 
+	/**
+	 * Bing crawl data for one URL (GetUrlInfo). Bing's API has no "indexed" verdict:
+	 * no crawl means not in the index; a crawl with HTTP 200 means it can be.
+	 *
+	 * @return array{ok: bool, message: string, crawled?: int, discovered?: int, http?: int}
+	 */
+	public static function url_info( string $url ): array {
+		if ( ! self::is_ready() ) {
+			return self::result( false, __( 'Bing API key is not set.', '4wp-seo-helper' ) );
+		}
+
+		$response = wp_remote_get(
+			self::API . 'GetUrlInfo?siteUrl=' . rawurlencode( self::site_url() ) . '&url=' . rawurlencode( $url ) . '&apikey=' . rawurlencode( self::api_key() ),
+			[ 'timeout' => 15 ]
+		);
+		if ( is_wp_error( $response ) ) {
+			return self::result( false, $response->get_error_message() );
+		}
+
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) || ! is_array( $body ) || ! isset( $body['d'] ) ) {
+			$message = is_array( $body ) && ! empty( $body['Message'] ) ? (string) $body['Message'] : 'HTTP ' . (int) wp_remote_retrieve_response_code( $response );
+			return self::result( false, 'Bing: ' . $message );
+		}
+
+		$info               = is_array( $body['d'] ) ? $body['d'] : [];
+		$result             = self::result( true, '' );
+		$result['crawled']    = self::ms_date( (string) ( $info['LastCrawledDate'] ?? '' ) );
+		$result['discovered'] = self::ms_date( (string) ( $info['DiscoveryDate'] ?? '' ) );
+		$result['http']       = (int) ( $info['HttpStatus'] ?? 0 );
+
+		return $result;
+	}
+
+	/** "/Date(1700000000000)/" or "/Date(1700000000000+0000)/" → unix seconds; empty/min date → 0. */
+	private static function ms_date( string $value ): int {
+		if ( ! preg_match( '#\(\s*(-?\d+)#', $value, $m ) ) {
+			return 0;
+		}
+		$seconds = (int) floor( (int) $m[1] / 1000 );
+		return $seconds > 946684800 ? $seconds : 0; // Before 2000 = DateTime.MinValue: never.
+	}
+
 	private static function api_key(): string {
 		return trim( (string) get_option( Settings::OPTION_BING_KEY, '' ) );
 	}

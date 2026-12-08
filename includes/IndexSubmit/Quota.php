@@ -3,7 +3,8 @@
  * Daily submission limits and counters per provider.
  *
  * The limit is set in settings (default 30) and can never exceed 75% of the provider's
- * own daily quota (Google Indexing API: 200; Bing: read from its API, 100 until known).
+ * own daily quota (Google Indexing API: 200; Bing: read from its API, 100 until known;
+ * IndexNow: no published quota, 10000 a day is used as the ceiling).
  */
 
 namespace Forwp\SeoHelper\IndexSubmit;
@@ -22,6 +23,9 @@ final class Quota {
 	public static function provider_quota( string $provider ): int {
 		if ( Settings::PROVIDER_GOOGLE === $provider ) {
 			return 200;
+		}
+		if ( Settings::PROVIDER_INDEXNOW === $provider ) {
+			return 10000;
 		}
 		$bing = (int) get_option( Settings::OPTION_BING_QUOTA, 0 );
 		return $bing > 0 ? $bing : 100;

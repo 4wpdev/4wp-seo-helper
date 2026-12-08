@@ -325,6 +325,37 @@
 	width: 100%;
 }
 
+/* Index actions: one group per engine — name, then its buttons in a row. */
+.forwp-seo-gsc-actions {
+	gap: 6px;
+}
+
+.forwp-seo-index-group__name {
+	display: block;
+	margin-bottom: 2px;
+	color: #50575e;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.forwp-seo-index-group__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.forwp-seo-index-group__buttons .button-small {
+	flex: 1 1 0;
+	width: auto;
+	min-width: 0;
+	padding: 2px 6px;
+}
+
+.forwp-seo-inventory .column-gsc_actions {
+	min-width: 190px;
+}
+
 .forwp-seo-inventory-row.is-gsc-busy .forwp-seo-gsc-actions .button {
 	opacity: 0.65;
 }
@@ -1419,4 +1450,29 @@
 		width: auto;
 		max-width: none;
 	}
+}
+
+/* Index column: one status slot per engine, same height as the engine groups in "Index actions". */
+.forwp-seo-index-stack,
+.forwp-seo-gsc-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.forwp-seo-index-slot,
+.forwp-seo-index-group {
+	box-sizing: border-box;
+	height: 42px;
+}
+
+.forwp-seo-index-slot {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+}
+
+.forwp-seo-indexnow-marker {
+	cursor: help;
+	opacity: 0.7;
 }

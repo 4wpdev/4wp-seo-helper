@@ -89,7 +89,7 @@
 
 	function updateRowFromResponse( row, response ) {
 		var inspect = response.inspect || {};
-		var statusCell = row.querySelector( '.column-gsc_index_status' );
+		var statusCell = row.querySelector( '.column-gsc_index_status .forwp-seo-index-slot--google' ) || row.querySelector( '.column-gsc_index_status' );
 		var requestedCell = row.querySelector( '.column-gsc_index_requested' );
 		var crawlCell = row.querySelector( '.column-gsc_last_crawl' );
 
@@ -124,14 +124,14 @@
 		}
 	}
 
+	// Each button keeps its own label in data-label.
 	function restoreButtonLabels( row ) {
 		if ( ! row ) {
 			return;
 		}
-		var refresh = row.querySelector( '.forwp-seo-gsc-refresh' );
-		var request = row.querySelector( '.forwp-seo-gsc-request-index' );
-		setButtonLabel( refresh, cfg.i18n.refresh );
-		setButtonLabel( request, cfg.i18n.requestIndex );
+		row.querySelectorAll( '.forwp-seo-gsc-actions .button[data-label]' ).forEach( function ( button ) {
+			setButtonLabel( button, button.getAttribute( 'data-label' ) );
+		} );
 	}
 
 	function apiRequest( path, method, body ) {
@@ -199,6 +199,35 @@
 			} );
 	}
 
+	// Bing → Status: crawl data from Bing Webmaster (GetUrlInfo), shown as the "B" marker.
+	function handleBingStatus( row, button ) {
+		setRowBusy( row, true );
+		setButtonLabel( button, cfg.i18n.refreshing );
+
+		apiRequest( 'index-submit/bing-status', 'POST', { post_id: parseInt( button.getAttribute( 'data-post-id' ), 10 ) } )
+			.then( function ( response ) {
+				var current = row.querySelector( '.forwp-seo-bing-marker' );
+				var slot = row.querySelector( '.forwp-seo-index-slot--bing' );
+				if ( response.html ) {
+					if ( current ) {
+						current.outerHTML = response.html;
+					} else if ( slot ) {
+						slot.innerHTML = response.html;
+					}
+				}
+				if ( ! response.ok && response.message ) {
+					window.alert( response.message );
+				}
+			} )
+			.catch( function ( err ) {
+				window.alert( err.message || cfg.i18n.error );
+			} )
+			.finally( function () {
+				setRowBusy( row, false );
+				restoreButtonLabels( row );
+			} );
+	}
+
 	function handleRequestIndex( row, button ) {
 		if ( ! button.getAttribute( 'data-post-id' ) && ! button.getAttribute( 'data-term-id' ) ) {
 			return;
@@ -232,9 +261,21 @@
 		setRowBusy( row, true );
 		setButtonLabel( button, cfg.i18n.submitting );
 
-		apiRequest( 'index-submit', 'POST', { post_id: parseInt( button.getAttribute( 'data-post-id' ), 10 ) } )
+		var provider = button.getAttribute( 'data-provider' ) || '';
+		var body = { post_id: parseInt( button.getAttribute( 'data-post-id' ), 10 ) };
+		if ( provider ) {
+			body.provider = provider;
+		}
+
+		apiRequest( 'index-submit', 'POST', body )
 			.then( function ( response ) {
-				button.title = response.message || '';
+				var titles = response.titles || {};
+				row.querySelectorAll( '.forwp-seo-index-submit[data-provider]' ).forEach( function ( btn ) {
+					var key = btn.getAttribute( 'data-provider' );
+					if ( titles[ key ] && ! btn.hasAttribute( 'aria-disabled' ) ) {
+						btn.title = titles[ key ];
+					}
+				} );
 				window.alert( response.message || cfg.i18n.error );
 			} )
 			.catch( function ( err ) {
@@ -242,7 +283,7 @@
 			} )
 			.finally( function () {
 				setRowBusy( row, false );
-				setButtonLabel( button, cfg.i18n.submitApi );
+				restoreButtonLabels( row );
 			} );
 	}
 
@@ -258,11 +299,12 @@
 		var refreshBtn = target.closest( '.forwp-seo-gsc-refresh' );
 		var requestBtn = target.closest( '.forwp-seo-gsc-request-index' );
 		var submitBtn = target.closest( '.forwp-seo-index-submit' );
-		if ( ! refreshBtn && ! requestBtn && ! submitBtn ) {
+		var bingBtn = target.closest( '.forwp-seo-bing-status' );
+		if ( ! refreshBtn && ! requestBtn && ! submitBtn && ! bingBtn ) {
 			return;
 		}
 
-		var button = refreshBtn || requestBtn || submitBtn;
+		var button = refreshBtn || requestBtn || submitBtn || bingBtn;
 		if ( button.disabled || button.getAttribute( 'aria-disabled' ) === 'true' ) {
 			return;
 		}
@@ -276,6 +318,11 @@
 
 		if ( submitBtn ) {
 			handleSubmitApi( row, submitBtn );
+			return;
+		}
+
+		if ( bingBtn ) {
+			handleBingStatus( row, bingBtn );
 			return;
 		}
 

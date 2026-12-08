@@ -1,6 +1,6 @@
 <?php
 /**
- * 4WP SEO → Index submit: providers, API keys, daily limits, today's counters and the queue.
+ * 4WP SEO → Index submit: providers (Google, Bing, IndexNow), API keys, daily limits, today's counters and the queue.
  */
 
 namespace Forwp\SeoHelper\IndexSubmit;
@@ -15,6 +15,7 @@ final class Settings {
 	public const PAGE_SLUG       = 'forwp-seo-index-submit';
 	public const PROVIDER_GOOGLE = 'google';
 	public const PROVIDER_BING   = 'bing';
+	public const PROVIDER_INDEXNOW = 'indexnow';
 
 	public const OPTION_BING_KEY      = 'forwp_seo_index_bing_key';
 	public const OPTION_BING_SITE     = 'forwp_seo_index_bing_site';
@@ -74,7 +75,7 @@ final class Settings {
 		$notice = 'saved';
 
 		if ( 'save' === $action ) {
-			foreach ( [ self::PROVIDER_GOOGLE, self::PROVIDER_BING ] as $provider ) {
+			foreach ( Module::all_providers() as $provider ) {
 				update_option( self::enabled_option( $provider ), empty( $_POST[ 'enabled_' . $provider ] ) ? '0' : '1', false );
 				update_option( self::auto_option( $provider ), empty( $_POST[ 'auto_' . $provider ] ) ? '0' : '1', false );
 				$limit = absint( wp_unslash( (string) ( $_POST[ 'limit_' . $provider ] ?? Quota::DEFAULT_LIMIT ) ) );
@@ -112,7 +113,7 @@ final class Settings {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Index submit', '4wp-seo-helper' ); ?></h1>
-			<p><?php esc_html_e( 'Send page URLs to Google and Bing by API: by hand with "Request via API" in SEO Inventory, or automatically when a post is published or updated (hourly queue). The daily limit can be at most 75% of the provider quota.', '4wp-seo-helper' ); ?></p>
+			<p><?php esc_html_e( 'Send page URLs to Google, Bing and IndexNow: by hand with the buttons in the SEO Inventory "Index actions" column, or automatically when a post is published or updated (hourly queue). The daily limit can be at most 75% of the provider quota.', '4wp-seo-helper' ); ?></p>
 
 			<?php if ( 'saved' === $notice ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Saved.', '4wp-seo-helper' ); ?></p></div>
@@ -159,6 +160,18 @@ final class Settings {
 				</table>
 				<?php $this->provider_rows( self::PROVIDER_BING ); ?>
 
+				<h2><?php esc_html_e( 'IndexNow — all engines of the protocol', '4wp-seo-helper' ); ?></h2>
+				<p class="description">
+					<?php esc_html_e( 'One ping shared by Bing, Yandex, Seznam, Naver, Yep and other IndexNow engines (Google does not take part). No account needed: the site key is created automatically and served as a text file at the site root.', '4wp-seo-helper' ); ?>
+				</p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Key file', '4wp-seo-helper' ); ?></th>
+						<td><a href="<?php echo esc_url( IndexNow::key_url() ); ?>" target="_blank" rel="noopener noreferrer"><code><?php echo esc_html( IndexNow::key_url() ); ?></code></a></td>
+					</tr>
+				</table>
+				<?php $this->provider_rows( self::PROVIDER_INDEXNOW ); ?>
+
 				<?php submit_button( __( 'Save', '4wp-seo-helper' ) ); ?>
 			</form>
 
@@ -199,7 +212,7 @@ final class Settings {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Send', '4wp-seo-helper' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="enabled_<?php echo esc_attr( $provider ); ?>" value="1" <?php checked( '1', (string) get_option( self::enabled_option( $provider ), '0' ) ); ?> /> <?php esc_html_e( 'On ("Request via API" button)', '4wp-seo-helper' ); ?></label><br />
+					<label><input type="checkbox" name="enabled_<?php echo esc_attr( $provider ); ?>" value="1" <?php checked( '1', (string) get_option( self::enabled_option( $provider ), '0' ) ); ?> /> <?php esc_html_e( 'On (button in SEO Inventory)', '4wp-seo-helper' ); ?></label><br />
 					<label><input type="checkbox" name="auto_<?php echo esc_attr( $provider ); ?>" value="1" <?php checked( '1', (string) get_option( self::auto_option( $provider ), '0' ) ); ?> /> <?php esc_html_e( 'Automatically on publish and update', '4wp-seo-helper' ); ?></label>
 				</td>
 			</tr>

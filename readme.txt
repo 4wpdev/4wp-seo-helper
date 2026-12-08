@@ -4,7 +4,7 @@ Tags: seo, inventory, yoast, search console, google
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.10.0
+Stable tag: 2.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,6 +279,11 @@ When an administrator configures a connector under **Settings → Connectors** a
 5. GSC data sync, inventory Search Console metrics, and indexing actions
 
 == Changelog ==
+
+= 2.11.0 =
+* **IndexNow**: third Index submit provider — one ping shared by Bing, Yandex, Seznam, Naver and other engines of the protocol (not Google). The site key is created automatically and served at `/{key}.txt`; on/off, auto on publish and daily limit like the other providers.
+* **Index actions** column in SEO Inventory split by engine: Google — Status / Console / API; Bing — Status / Submit; IndexNow — Ping all. Each button sends to its own provider only; the tooltip shows its last result. Buttons of providers that are off stay visible but disabled.
+* **Index column split by engine**: three icons in line with the groups of Index actions. Google — URL Inspection verdict; Bing — read from the Bing API answer (`GetUrlInfo`): green = crawled with HTTP 200, red = crawled with an error status, grey = not crawled / not checked (Bing's API has no index verdict); IndexNow — coming soon (which bots came after the ping, from the server logs).
 
 = 2.10.0 =
 * **Index submit** (4WP SEO → Index submit): send URLs to Google (Indexing API, with the Search Console OAuth account) and Bing (Bing Webmaster URL Submission API — Bing only, not IndexNow; covers Yahoo, DuckDuckGo and ChatGPT search).
