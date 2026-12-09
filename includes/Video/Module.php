@@ -37,6 +37,7 @@ final class Module {
 
 		Blocks::get_instance();
 		Graph::get_instance();
+		SeriesGraph::get_instance();
 		Breadcrumbs::get_instance();
 	}
 
