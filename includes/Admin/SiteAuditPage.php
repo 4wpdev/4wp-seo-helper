@@ -433,6 +433,28 @@ final class SiteAuditPage {
 		<?php
 	}
 
+	/**
+	 * Open card split: broken links now | URLs the admin marked done.
+	 *
+	 * @param array<string, int> $c LinkState::counts().
+	 */
+	private static function open_stat( array $c ): void {
+		?>
+		<div class="forwp-audit__stat forwp-audit__stat--split is-error">
+			<a class="forwp-audit__stat-part" href="<?php echo esc_url( self::broken_url( [], [] ) ); ?>">
+				<span class="forwp-audit__stat-label"><?php esc_html_e( 'Open', '4wp-seo-helper' ); ?></span>
+				<span class="forwp-audit__stat-value"><?php echo esc_html( number_format_i18n( $c['open'] ?? 0 ) ); ?></span>
+				<span class="forwp-audit__stat-sub"><?php esc_html_e( 'broken right now', '4wp-seo-helper' ); ?></span>
+			</a>
+			<a class="forwp-audit__stat-part is-done" href="<?php echo esc_url( self::broken_url( [], [ 'view' => 'done' ] ) ); ?>">
+				<span class="forwp-audit__stat-label"><?php esc_html_e( 'Marked done', '4wp-seo-helper' ); ?></span>
+				<span class="forwp-audit__stat-value"><span data-audit-count="done_urls"><?php echo esc_html( number_format_i18n( $c['done_urls'] ?? 0 ) ); ?></span><small> / <span data-audit-count="open_urls"><?php echo esc_html( number_format_i18n( $c['open_urls'] ?? 0 ) ); ?></span></small></span>
+				<span class="forwp-audit__stat-sub"><?php esc_html_e( 'URLs, waiting for the next import', '4wp-seo-helper' ); ?></span>
+			</a>
+		</div>
+		<?php
+	}
+
 	private static function stat( string $label, int $value, string $sub, string $href, string $class ): void {
 		printf(
 			'<a class="forwp-audit__stat %1$s" href="%2$s"><span class="forwp-audit__stat-label">%3$s</span><span class="forwp-audit__stat-value">%4$s</span><span class="forwp-audit__stat-sub">%5$s</span></a>',
@@ -641,7 +663,7 @@ final class SiteAuditPage {
 		?>
 		<div class="forwp-audit__stats forwp-audit__stats--compact">
 			<?php
-			self::stat( __( 'Open', '4wp-seo-helper' ), $c['open'] ?? 0, __( 'broken right now', '4wp-seo-helper' ), self::broken_url( [], [] ), 'is-error' );
+			self::open_stat( $c );
 			self::stat( __( 'New', '4wp-seo-helper' ), $c['new'] ?? 0, __( 'first seen in the last import', '4wp-seo-helper' ), self::broken_url( [], [ 'view' => 'new' ] ), 'is-warn' );
 			self::stat( __( 'Fixed', '4wp-seo-helper' ), $c['fixed'] ?? 0, __( 'gone from a later import or works now', '4wp-seo-helper' ), self::broken_url( [], [ 'view' => 'fixed' ] ), 'is-ok' );
 			self::stat( __( 'Pages affected', '4wp-seo-helper' ), $c['pages'] ?? 0, __( 'pages that contain open broken links', '4wp-seo-helper' ), self::broken_url( [], [ 'orderby' => 'pages', 'order' => 'desc' ] ), 'is-info' );
@@ -976,7 +998,17 @@ final class SiteAuditPage {
 			$row['not_done'] = 'done' === $op ? 0 : 1;
 			ob_start();
 			self::done_cell( $row );
-			wp_send_json_success( [ 'done' => (string) ob_get_clean(), 'isDone' => 'done' === $op ] );
+			$c = LinkState::counts();
+			wp_send_json_success(
+				[
+					'done'   => (string) ob_get_clean(),
+					'isDone' => 'done' === $op,
+					'counts' => [
+						'done_urls' => number_format_i18n( $c['done_urls'] ?? 0 ),
+						'open_urls' => number_format_i18n( $c['open_urls'] ?? 0 ),
+					],
+				]
+			);
 		}
 
 		if ( 'gsc' === $op ) {

@@ -51,6 +51,11 @@
 					if ( group ) {
 						group.classList.toggle( 'is-done', !! res.data.isDone );
 					}
+					Object.keys( res.data.counts || {} ).forEach( function ( key ) {
+						document.querySelectorAll( '[data-audit-count="' + key + '"]' ).forEach( function ( el ) {
+							el.textContent = res.data.counts[ key ];
+						} );
+					} );
 				} else {
 					row.querySelector( '[data-audit-cell="live"]' ).innerHTML = res.data.live;
 					row.querySelector( '[data-audit-cell="gsc"]' ).innerHTML  = res.data.gsc;

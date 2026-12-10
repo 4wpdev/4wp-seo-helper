@@ -254,7 +254,9 @@ final class LinkState {
 					SUM( resolved_at IS NULL AND is_internal = 0 ) `external`,
 					SUM( resolved_at IS NULL AND to_status BETWEEN 400 AND 499 ) `c4xx`,
 					SUM( resolved_at IS NULL AND to_status >= 500 ) `c5xx`,
-					COUNT( DISTINCT CASE WHEN resolved_at IS NULL THEN from_url END ) `pages`
+					COUNT( DISTINCT CASE WHEN resolved_at IS NULL THEN from_url END ) `pages`,
+					COUNT( DISTINCT CASE WHEN resolved_at IS NULL THEN to_url END ) `open_urls`,
+					COUNT( DISTINCT CASE WHEN resolved_at IS NULL AND marked_done_at IS NOT NULL THEN to_url END ) `done_urls`
 				FROM {$t}",
 				self::last_import_id()
 			),
