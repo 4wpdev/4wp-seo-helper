@@ -566,7 +566,7 @@ final class SiteAuditPage {
 	private static function filters_from( array $src ): array {
 		$view = sanitize_key( (string) ( $src['view'] ?? 'open' ) );
 		return [
-			'view'     => in_array( $view, [ 'open', 'new', 'fixed', 'all' ], true ) ? $view : 'open',
+			'view'     => in_array( $view, [ 'open', 'todo', 'done', 'new', 'fixed', 'all' ], true ) ? $view : 'open',
 			'type'     => sanitize_key( (string) ( $src['type'] ?? '' ) ),
 			'code'     => sanitize_key( (string) ( $src['code'] ?? '' ) ),
 			's'        => sanitize_text_field( (string) ( $src['s'] ?? '' ) ),
@@ -654,6 +654,8 @@ final class SiteAuditPage {
 				<?php
 				self::chip( $filters, 'view', 'open', __( 'Open', '4wp-seo-helper' ), $c['open'] ?? 0 );
 				self::chip( $filters, 'view', 'new', __( 'New', '4wp-seo-helper' ), $c['new'] ?? 0 );
+				self::chip( $filters, 'view', 'todo', __( 'To do', '4wp-seo-helper' ), $c['todo'] ?? 0 );
+				self::chip( $filters, 'view', 'done', __( 'Marked done', '4wp-seo-helper' ), $c['done'] ?? 0 );
 				self::chip( $filters, 'view', 'fixed', __( 'Fixed', '4wp-seo-helper' ), $c['fixed'] ?? 0 );
 				self::chip( $filters, 'view', 'all', __( 'All', '4wp-seo-helper' ), $c['all_rows'] ?? 0 );
 				?>
@@ -766,11 +768,12 @@ final class SiteAuditPage {
 		$code     = (int) $row['to_status'];
 		$pages    = (int) $row['pages'];
 		$is_fixed = 0 === (int) $row['open_links'];
+		$is_done  = ! $is_fixed && 0 === (int) $row['not_done'];
 		$is_new   = ! $is_fixed && (int) $row['first_snapshot_id'] === LinkState::last_import_id();
 		$first_ts = (int) strtotime( (string) $row['first_seen'] . ' UTC' );
 		$list_id  = 'forwp-audit-pages-' . $id;
 		?>
-		<tbody class="forwp-audit__target-group<?php echo $is_fixed ? ' is-fixed' : ''; ?>">
+		<tbody class="forwp-audit__target-group<?php echo $is_fixed ? ' is-fixed' : ''; ?><?php echo $is_done ? ' is-done' : ''; ?>">
 		<tr data-audit-row="<?php echo (int) $id; ?>" class="forwp-audit__target-row">
 			<td class="col-code"><span class="forwp-audit__code <?php echo $code >= 500 ? 'is-5xx' : 'is-4xx'; ?>"><?php echo esc_html( (string) ( $code ?: '—' ) ); ?></span></td>
 			<td class="col-target">
@@ -810,6 +813,7 @@ final class SiteAuditPage {
 			<td class="col-live" data-audit-cell="live"><?php self::live_cell( $row ); ?></td>
 			<td class="col-gsc" data-audit-cell="gsc"><?php self::gsc_cell( $row, $gsc ); ?></td>
 			<td class="col-actions">
+				<div class="forwp-audit__done" data-audit-cell="done"><?php self::done_cell( $row, $is_fixed ); ?></div>
 				<button type="button" class="button button-small" data-audit-op="live" data-id="<?php echo (int) $id; ?>"><?php esc_html_e( 'Check now', '4wp-seo-helper' ); ?></button>
 				<?php if ( $gsc && (int) $row['is_internal'] ) : ?>
 					<button type="button" class="button button-small" data-audit-op="gsc" data-id="<?php echo (int) $id; ?>"><?php esc_html_e( 'Ask Google', '4wp-seo-helper' ); ?></button>
@@ -908,6 +912,52 @@ final class SiteAuditPage {
 	}
 
 	/**
+	 * Manual "done" mark: button + who/when + warning if a later import still found the link.
+	 *
+	 * @param array<string, mixed> $row
+	 */
+	public static function done_cell( array $row, bool $is_fixed = false ): void {
+		if ( $is_fixed ) {
+			echo '<span class="forwp-audit__pill is-ok">' . esc_html__( 'Fixed ✓', '4wp-seo-helper' ) . '</span>';
+			return;
+		}
+		$id   = (int) $row['id'];
+		$done = null !== $row['marked_done_at'] && 0 === (int) ( $row['not_done'] ?? 0 );
+		if ( ! $done ) {
+			printf(
+				'<button type="button" class="button button-small button-primary" data-audit-op="done" data-id="%1$d">%2$s</button>',
+				(int) $id,
+				esc_html__( '✓ Mark done', '4wp-seo-helper' )
+			);
+			return;
+		}
+		$user = get_userdata( (int) $row['marked_done_by'] );
+		printf(
+			'<span class="forwp-audit__pill is-ok">%1$s</span> <button type="button" class="button-link" data-audit-op="undone" data-id="%2$d">%3$s</button>',
+			esc_html__( '✓ Done', '4wp-seo-helper' ),
+			(int) $id,
+			esc_html__( 'Undo', '4wp-seo-helper' )
+		);
+		echo '<div class="forwp-audit__muted">' . esc_html(
+			sprintf(
+				/* translators: 1: date, 2: user */
+				__( '%1$s · %2$s · waiting for next import', '4wp-seo-helper' ),
+				wp_date( 'Y-m-d', (int) strtotime( (string) $row['marked_done_at'] . ' UTC' ) ),
+				$user ? $user->display_name : '—'
+			)
+		) . '</div>';
+		if ( ! empty( $row['seen_after_done'] ) ) {
+			echo '<div><span class="forwp-audit__pill is-error">' . esc_html(
+				sprintf(
+					/* translators: %s: date */
+					__( 'still found in import %s', '4wp-seo-helper' ),
+					wp_date( 'Y-m-d', (int) strtotime( (string) $row['seen_after_done'] . ' UTC' ) )
+				)
+			) . '</span></div>';
+		}
+	}
+
+	/**
 	 * AJAX: one row action (live | gsc), returns refreshed cells.
 	 */
 	public static function ajax_link(): void {
@@ -917,6 +967,17 @@ final class SiteAuditPage {
 		}
 		$id = absint( $_POST['id'] ?? 0 );
 		$op = sanitize_key( wp_unslash( (string) ( $_POST['op'] ?? '' ) ) );
+
+		if ( 'done' === $op || 'undone' === $op ) {
+			$row = LinkState::set_done( $id, 'done' === $op );
+			if ( null === $row ) {
+				wp_send_json_error( [ 'message' => 'not found' ], 404 );
+			}
+			$row['not_done'] = 'done' === $op ? 0 : 1;
+			ob_start();
+			self::done_cell( $row );
+			wp_send_json_success( [ 'done' => (string) ob_get_clean(), 'isDone' => 'done' === $op ] );
+		}
 
 		if ( 'gsc' === $op ) {
 			$row = LinkState::get( $id );

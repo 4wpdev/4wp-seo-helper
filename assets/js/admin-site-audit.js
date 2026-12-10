@@ -45,9 +45,17 @@
 				if ( ! res || ! res.success ) {
 					throw new Error( ( res && res.data && res.data.message ) || cfg.i18n.error );
 				}
-				row.querySelector( '[data-audit-cell="live"]' ).innerHTML = res.data.live;
-				row.querySelector( '[data-audit-cell="gsc"]' ).innerHTML  = res.data.gsc;
-				row.classList.toggle( 'is-fixed', !! res.data.fixed );
+				if ( typeof res.data.done === 'string' ) {
+					row.querySelector( '[data-audit-cell="done"]' ).innerHTML = res.data.done;
+					var group = row.closest( 'tbody' );
+					if ( group ) {
+						group.classList.toggle( 'is-done', !! res.data.isDone );
+					}
+				} else {
+					row.querySelector( '[data-audit-cell="live"]' ).innerHTML = res.data.live;
+					row.querySelector( '[data-audit-cell="gsc"]' ).innerHTML  = res.data.gsc;
+					row.classList.toggle( 'is-fixed', !! res.data.fixed );
+				}
 				row.classList.add( 'is-updated' );
 			} )
 			.catch( function ( err ) {

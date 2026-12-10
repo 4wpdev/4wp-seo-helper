@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class Schema {
-	public const DB_VERSION        = '1.1.0';
+	public const DB_VERSION        = '1.2.0';
 	public const OPTION_DB_VERSION = 'forwp_seo_site_audit_db_version';
 
 	public static function snapshots_table(): string {
@@ -144,6 +144,8 @@ final class Schema {
 				live_at datetime NULL,
 				gsc_state varchar(255) NOT NULL DEFAULT '',
 				gsc_at datetime NULL,
+				marked_done_at datetime NULL,
+				marked_done_by bigint(20) unsigned NOT NULL DEFAULT 0,
 				PRIMARY KEY  (id),
 				UNIQUE KEY pair_hash (pair_hash),
 				KEY resolved_at (resolved_at),

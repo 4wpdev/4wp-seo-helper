@@ -50,6 +50,8 @@ final class LinkState {
 					is_internal = VALUES(is_internal),
 					from_object_id = VALUES(from_object_id),
 					from_object_kind = VALUES(from_object_kind),
+					marked_done_at = IF(resolved_at IS NULL, marked_done_at, NULL),
+					marked_done_by = IF(resolved_at IS NULL, marked_done_by, 0),
 					resolved_at = NULL,
 					resolved_by = ''",
 				$provider,
@@ -143,6 +145,12 @@ final class LinkState {
 				break;
 			case 'fixed':
 				$where[] = 'resolved_at IS NOT NULL';
+				break;
+			case 'done':
+				$where[] = 'resolved_at IS NULL AND marked_done_at IS NOT NULL';
+				break;
+			case 'todo':
+				$where[] = 'resolved_at IS NULL AND marked_done_at IS NULL';
 				break;
 			case 'all':
 				break;
@@ -239,6 +247,8 @@ final class LinkState {
 					SUM( resolved_at IS NULL ) `open`,
 					SUM( resolved_at IS NULL AND first_snapshot_id = %d ) `new`,
 					SUM( resolved_at IS NOT NULL ) `fixed`,
+					SUM( resolved_at IS NULL AND marked_done_at IS NOT NULL ) `done`,
+					SUM( resolved_at IS NULL AND marked_done_at IS NULL ) `todo`,
 					COUNT(*) `all_rows`,
 					SUM( resolved_at IS NULL AND is_internal = 1 ) `internal`,
 					SUM( resolved_at IS NULL AND is_internal = 0 ) `external`,
@@ -284,6 +294,28 @@ final class LinkState {
 		} elseif ( $res['code'] >= 400 ) {
 			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET resolved_at = NULL, resolved_by = '' WHERE to_url = %s AND resolved_by = 'live'", $to ) );
 		}
+		return self::get( $id );
+	}
+
+	/**
+	 * Admin's own "done" mark for a broken URL (all links to it). The next import confirms it
+	 * (link gone → Fixed) or shows it as still found.
+	 *
+	 * @return array<string, mixed>|null Updated row.
+	 */
+	public static function set_done( int $id, bool $done ): ?array {
+		global $wpdb;
+		$row = self::get( $id );
+		if ( null === $row ) {
+			return null;
+		}
+		$wpdb->update(
+			Schema::link_state_table(),
+			$done
+				? [ 'marked_done_at' => current_time( 'mysql', true ), 'marked_done_by' => get_current_user_id() ]
+				: [ 'marked_done_at' => null, 'marked_done_by' => 0 ],
+			[ 'to_url' => (string) $row['to_url'] ]
+		);
 		return self::get( $id );
 	}
 
@@ -335,6 +367,8 @@ final class LinkState {
 				MAX(resolved_at) resolved_at, MAX(resolved_by) resolved_by, SUM(resolved_at IS NULL) open_links,
 				MAX(live_status) live_status, MAX(live_error) live_error, MAX(live_at) live_at,
 				MAX(gsc_state) gsc_state, MAX(gsc_at) gsc_at,
+				MIN(marked_done_at) marked_done_at, MAX(marked_done_by) marked_done_by, SUM(marked_done_at IS NULL) not_done,
+				MAX(CASE WHEN marked_done_at IS NOT NULL AND last_seen > marked_done_at THEN last_seen END) seen_after_done,
 				GROUP_CONCAT(DISTINCT NULLIF(anchor, '') ORDER BY anchor SEPARATOR ' | ') anchors
 			FROM {$table} WHERE {$where}
 			GROUP BY to_url
