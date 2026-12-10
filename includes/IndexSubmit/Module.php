@@ -391,6 +391,16 @@ final class Module {
 	 * green = crawled with HTTP 200, red = crawled with an error status, grey = not crawled / not checked.
 	 */
 	public static function bing_marker_html( int $post_id ): string {
+		$state = self::bing_state( $post_id );
+		return self::engine_icon( 'forwp-seo-bing-marker', $state['tone'], $state['title'] );
+	}
+
+	/**
+	 * Bing state of one post (tone + plain-text explanation), shared by the Inventory icon and the toolbar.
+	 *
+	 * @return array{tone: string, title: string}
+	 */
+	public static function bing_state( int $post_id ): array {
 		$info = $post_id > 0 ? get_post_meta( $post_id, self::META_BING, true ) : '';
 		$tone = 'na';
 		if ( $post_id < 1 ) {
@@ -421,7 +431,10 @@ final class Module {
 			$title .= ' · ' . sprintf( __( 'checked %s', '4wp-seo-helper' ), wp_date( 'd.m H:i', (int) $info['checked'] ) );
 		}
 
-		return self::engine_icon( 'forwp-seo-bing-marker', $tone, $title );
+		return [
+			'tone'  => $tone,
+			'title' => $title,
+		];
 	}
 
 	/** IndexNow icon: coming soon — which bots came after the ping, read from the server logs. */

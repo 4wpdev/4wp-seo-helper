@@ -60,6 +60,7 @@ final class Extension {
 		PositionsModule::get_instance();
 		FocusKeywordsModule::get_instance();
 		TrendsModule::get_instance();
+		\Forwp\SeoHelper\SiteAudit\Module::get_instance();
 		GscModule::get_instance();
 		GscAdmin::get_instance(); // Must be initialized for REST API callback
 		\Forwp\SeoHelper\Ga\Module::get_instance();

@@ -172,6 +172,38 @@ final class Menu {
 			[ TrendsPage::class, 'render' ]
 		);
 
+		$site_audit_hook = add_submenu_page(
+			self::PAGE_SLUG,
+			__( 'Site Audit', '4wp-seo-helper' ),
+			__( 'Site Audit', '4wp-seo-helper' ),
+			'manage_options',
+			SiteAuditPage::SLUG,
+			[ SiteAuditPage::class, 'render' ]
+		);
+		if ( is_string( $site_audit_hook ) && '' !== $site_audit_hook ) {
+			add_action( 'load-' . $site_audit_hook, [ SiteAuditPage::class, 'handle_load' ] );
+			add_action(
+				'admin_print_styles-' . $site_audit_hook,
+				static function () {
+					wp_enqueue_style( 'forwp-seo-admin-settings', FORWP_SEO_HELPER_URL . 'assets/css/admin-settings.css', [], FORWP_SEO_HELPER_VERSION );
+					wp_enqueue_style( 'forwp-seo-admin-site-audit', FORWP_SEO_HELPER_URL . 'assets/css/admin-site-audit.css', [], (string) filemtime( FORWP_SEO_HELPER_PATH . 'assets/css/admin-site-audit.css' ) );
+					wp_enqueue_script( 'forwp-seo-admin-site-audit', FORWP_SEO_HELPER_URL . 'assets/js/admin-site-audit.js', [], (string) filemtime( FORWP_SEO_HELPER_PATH . 'assets/js/admin-site-audit.js' ), true );
+					wp_localize_script(
+						'forwp-seo-admin-site-audit',
+						'forwpSiteAudit',
+						[
+							'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+							'nonce'   => wp_create_nonce( 'forwp_audit_ajax' ),
+							'i18n'    => [
+								'working' => __( 'Checking…', '4wp-seo-helper' ),
+								'error'   => __( 'Request failed', '4wp-seo-helper' ),
+							],
+						]
+					);
+				}
+			);
+		}
+
 		self::$ai_page_hook = add_submenu_page(
 			null,
 			__( 'AI Assistant', '4wp-seo-helper' ),
